@@ -67,19 +67,19 @@ function protractor(o, r, a0, sens = 1) {
   return s;
 }
 /* Le même rapporteur à la loupe : on lit au milieu du trait */
-function angleLoupe(ang, c, sens = 1) {
+function angleLoupe(ang, c, sens = 1, help = false) {
   const W = 480, H = 170, pd = 34, R = pd / RAD, mid = Math.round(ang / 5) * 5, cy = 30 + R, P = (q, a) => [W / 2 + q * sin(sens * (a - mid)), cy - q * cos(a - mid)];
   let s = `<rect width="${W}" height="${H}" fill="#fff"/><circle cx="${W / 2}" cy="${cy}" r="${R}" fill="#fdeedd" stroke="#9a5a2a" stroke-width="2"/>`;
   s += line(P(R + 30, ang), P(R - H, ang), c, 9, 'opacity=".25"') + line(P(R + 30, ang), P(R - H, ang), c, 3.4);
-  for (let a = mid - 8; a <= mid + 8; a++) { const k = Math.abs(a), l = k % 10 === 0 ? 46 : k % 5 === 0 ? 38 : 24; s += line(P(R, a), P(R - l, a), '#3a1f0b', k % 5 ? 1.6 : 2.8); if (k % 5 === 0) s += text(add(P(R - l - 24, a), [0, 7]), k + '°', '#3a1f0b', 24); }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${_('Rapporteur à la loupe', 'Magnified protractor')}">${s}</svg>`;
+  for (let a = mid - 8; a <= mid + 8; a++) { const k = Math.abs(a), l = k % 10 === 0 ? 46 : k % 5 === 0 ? 38 : 24; s += line(P(R, a), P(R - l, a), '#3a1f0b', k % 5 ? 1.6 : 2.8); if (k % 5 === 0) s += text(add(P(R - l - 24, a), [0, 7]), k + '°', '#3a1f0b', 24); else if (help) s += text(add(P(R - l - 16, a), [0, 6]), k, '#9a5a2a', 16); }
+  return `<svg viewBox="0 12 ${W} ${help ? 134 : 122}" role="img" aria-label="${_('Rapporteur à la loupe', 'Magnified protractor')}">${s}</svg>`;
 }
 /* La règle à la loupe, v en cm */
 function rulerLoupe(v, c = RED) {
   const W = 480, H = 150, u = 130, mid = Math.round(v * 2) / 2, X = x => W / 2 + (x - mid) * u; let s = `<rect width="${W}" height="${H}" fill="#fff"/><rect y="28" width="${W}" height="${H}" fill="#fdeedd"/>` + line([0, 28], [W, 28], '#9a5a2a', 2);
   s += line([X(v), 0], [X(v), H], c, 9, 'opacity=".25"') + line([X(v), 0], [X(v), H], c, 3.2);
   for (let m = Math.round(mid * 10) - 20; m <= mid * 10 + 20; m++) { const l = m % 10 === 0 ? 50 : m % 5 === 0 ? 38 : 22; s += line([X(m / 10), 28], [X(m / 10), 28 + l], '#3a1f0b', m % 5 ? 1.5 : 2.6); if (m % 10 === 0) s += text([X(m / 10), 28 + l + 26], m / 10 + ' cm', '#3a1f0b', 22); }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${_('Règle à la loupe', 'Magnified ruler')}">${s}</svg>`;
+  return `<svg viewBox="0 8 ${W} 116" role="img" aria-label="${_('Règle à la loupe', 'Magnified ruler')}">${s}</svg>`;
 }
 
 /* Papier millimétré : 1 cm = 40 unités. o = { W, H, x0, y0 (origine en unités), X, Y (valeur -> unités), body } */

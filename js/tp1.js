@@ -1,196 +1,201 @@
 /* TP 1, réflexion. Feuille en cm : x vers la droite, y vers l'étudiant ; H = (0, 0), droite (Δ) : y = 0, A = (0, 10).
    Miroir : passe par (−3, 0), tourné de al degrés. Angles en degrés, comptés à partir de la normale. */
 {
-const A = [0, 10], OX = -3, LM = 10.5, EYE = 11.5, HM = 2.9, U = 30;
-const X = p => [(p[0] + 5) * U, (p[1] + 4.8) * U], VBOX = `0 0 ${19.5 * U} ${17.3 * U}`;
+const A = [0, 10], OX = -3, LM = 10.5, EYE = 11.5, RECT = [-6, 15, -14.7, 15], ORA = '#e07b00', GRN = '#1c7a3e';
 const mir = al => ({ al, o: [OX, 0], u: [cos(al), -sin(al)], n: [sin(al), cos(al)] });
 const meet = (m, x) => { const d = unit([x, -10]), t = dotp(sub2(m.o, A), m.n) / dotp(d, m.n); return add(A, d, t); };
 const inc = (m, P) => { const v = sub2(A, P); return atan2(-dotp(v, m.u), dotp(v, m.n)); };
 const out = (m, f) => add([m.n[0] * cos(f), m.n[1] * cos(f)], m.u, sin(f));
 const image = m => add(A, m.n, -2 * dotp(sub2(A, m.o), m.n));
-const pn = (k, d = '') => `P${d}<sub>${k + 1}</sub>`, pt = (k, d = '') => sb('P' + d, k + 1);
+const pn = (k, d = '') => `P${d}<sub>${k + 1}</sub>`, pt = (k, d = '') => 'P' + d + '_' + (k + 1);
 const PB = [1, 5]; // P2 et P6 servent dans la deuxième position
-
-const m2 = () => mir(S.al), second = () => S.x === 1;
-const M = () => second() ? m2() : mir(0), cur = () => second() ? PB[S.bk] : S.k, rec = () => second() ? S.bq : S.q, slot = () => second() ? S.bk : S.k;
+const m2 = () => mir(S.al), second = () => S.x === 1, M = () => second() ? m2() : mir(0), cur = () => second() ? PB[S.bk] : S.k, rec = () => second() ? S.bq : S.q, slot = () => second() ? S.bk : S.k, setSlot = j => { if (second()) S.bk = j; else S.k = j; };
 const P = (k = cur(), m = M()) => meet(m, S.px[k]);
-const offset = () => { const m = M(), p = P(), e = add(p, out(m, S.eye), EYE), F = unit(sub2(p, e)), q = seen(e, F)(image(m)); return atan2(q[0], q[1]); };
-
+const eyeAt = () => { const p = P(), E = add(p, out(M(), S.eye), EYE); return { E, F: unit(sub2(p, E)) }; };
+const offset = () => { const { E, F } = eyeAt(), q = seen(E, F)(image(M())); return atan2(q[0], q[1]); };
 /* Croisement des rayons prolongés, au sens des moindres carrés */
 function cross() { let a = 0, b = 0, c = 0, e = 0, f = 0; const m = mir(0); S.q.forEach((r, k) => { if (r == null) return; const p = P(k, m), d = out(m, r), n = [-d[1], d[0]], h = dotp(n, p); a += n[0] * n[0]; b += n[0] * n[1]; c += n[1] * n[1]; e += n[0] * h; f += n[1] * h; }); const D = a * c - b * b; return D ? [(c * e - b * f) / D, (a * f - b * e) / D] : [0, -10]; }
 
 /* ---------- La feuille ---------- */
-const ln = (a, b, c, w, x) => line(X(a), X(b), c, w, x);
-function mirrorTop(m) {
-  const a = m.o, b = add(a, m.u, LM), q = (s, t) => X(add(add(a, m.u, s), m.n, -t)); let s = poly([q(0, 0), q(LM, 0), q(LM, .35), q(0, .35)], `fill="#a9cbe0" stroke="${INK}" stroke-width="1.5"`);
-  for (let k = .2; k < LM; k += .5) s += line(q(k, .35), q(k + .3, .7), GREY, 1.5); return s + line(X(a), X(b), INK, 3.5);
-}
-function base(n = 4) {
-  let s = `<rect width="100%" height="100%" fill="#fff"/>`;
-  s += ln([-4.6, 0], [14, 0], INK, 2) + text(X([13.6, -.5]), '(Δ)', INK, 21);
-  if (n > 0) S.px.forEach((x, k) => { s += dot(X([x, 0]), 4, INK); });
-  if (n > 1) s += ln([0, -4.4], [0, 10.6], GREY, 1.5, DASH) + dot(X(A), 5, RED) + text(X([-.7, 10.3]), 'A', RED, 24) + text(X([-.6, .8]), 'H', INK, 20) + text(X([-1.5, 5.3]), '10 cm', GREY, 18);
-  return s;
-}
-const names = (ks, m, d = '') => ks.map(k => text(add(X(P(k, m)), [8, -28]), pt(k, d), INK, 18)).join('');
-function normal(p, m, a = 5, b = 1.4) { return ln(add(p, m.n, -b), add(p, m.n, a), GREY, 1.6, DASH); }
-const wrap = (s, alt) => `<svg viewBox="${VBOX}" role="img" aria-label="${alt}">${s}</svg>`;
-const ALT = () => _('La feuille du TP vue de dessus', 'The lab sheet seen from above');
+let grow = 1; // fraction du trait en cours
+const paper = (key, draw) => ({ key: 'tp1' + key, rect: RECT, draw });
+function delta(p, f = 1) { p.line([-5.6, 0], [14.6, 0], INK, .08, 0, f); if (f === 1) p.text([14, -.8], '(Δ)'); }
+function perp(p, f = 1) { p.line([0, -4.2], [0, 11], GREY, .055, 1, f); if (f === 1) p.dot(A, .13, RED).text([-.95, 10.2], 'A', RED, 1.15).text([-.75, .85], 'H').text([-1.35, 5.4], '10 cm', GREY, .75); }
+const points = p => S.px.forEach((x, k) => p.dot([x, 0]).text([x, .85], pt(k), INK, .72));
+const world = (key, draw, pins = [], body = null) => ({ paper: paper(key, draw), pins, body });
+const body = m => SCENE.mirrorBody(m.o, m.u, m.n, LM);
+const delta2 = p => { const m = m2(); p.line(add(m.o, m.u, -1.5), add(m.o, m.u, 16.5), INK, .08).text(add(add(m.o, m.u, 15.4), [0, -.9]), '(Δ’)'); };
 
-function stageAim() {
-  const m = M(), k = cur(), p = P(), d = out(m, S.eye), e = add(p, d, EYE), done = rec()[slot()]; let s = base();
-  if (second()) s += ln(add(m.o, m.u, -1), add(m.o, m.u, 16), INK, 2) + text(add(X(add(m.o, m.u, 15.6)), [10, -14]), '(Δ’)', INK, 21);
-  s += ln(A, p, RED, 2.6) + mirrorTop(m) + normal(p, m) + names([k], m, second() ? '’' : '');
-  s += ln(p, e, BLUE, 2, DASH);
-  if (done != null) { const q = out(m, done); s += ln(p, add(p, q, 9.5), BLUE, 2.6) + pinTop(X(add(p, q, 4)), BLUE) + pinTop(X(add(p, q, 8)), BLUE); }
-  s += pinTop(X(A), RED) + pinTop(X(p), '#1b2a41') + eyeTop(X(e), atan2(-d[1], -d[0])) + handle(X(e), 'eye');
-  return wrap(s, ALT());
-}
-function stageRead() {
-  const m = M(), k = cur(), p = P(), r = rec()[slot()]; let s = base(); if (second()) s += ln(add(m.o, m.u, -1), add(m.o, m.u, 16), INK, 2) + text(add(X(add(m.o, m.u, 15.6)), [10, -14]), '(Δ’)', INK, 21);
-  s += protN(X(p), 4.2 * U, 90 - m.al) + normal(p, m, 7) + ln(A, p, RED, 3) + names([k], m, second() ? '’' : '');
-  if (r != null) { const i = inc(m, p); s += ln(p, add(p, out(m, r), 10.5), BLUE, 3); const b = 90 - m.al; s += arc(X(p), 62, b, b + i, RED, 3) + arc(X(p), 62, b, b - r, BLUE, 3) + text(add(X(p), [84 * cos(b + i / 2), 84 * sin(b + i / 2) + 7]), 'i', RED, 24) + text(add(X(p), [84 * cos(b - r / 2), 84 * sin(b - r / 2) + 7]), 'i’', BLUE, 24); }
-  return wrap(s + dot(X(p), 5, INK), ALT());
-}
+/* ---------- Découvrir : toucher la cible ---------- */
+const C0 = [4.5, 0], dm = () => { const a = S.d.m; return { al: a, u: [cos(a), -sin(a)], n: [sin(a), cos(a)], o: [C0[0] - cos(a) * LM / 2, sin(a) * LM / 2] }; };
+const lamp = () => [C0[0] - 9 * sin(S.d.a), 9 * cos(S.d.a)], ray = () => S.d.a + 2 * S.d.m, goal = () => [C0[0] + 7.6 * sin(S.d.g), 7.6 * cos(S.d.g)], hit = () => Math.abs(ray() - S.d.g) < 1.7;
+const newGoal = () => { let g; do g = Math.round(rnd(-25, 66)); while (Math.abs(g - ray()) < 14 || Math.abs(g + S.d.a) < 16); S.d.g = g; S.d.hit = 0; };
+const free = {
+  live: true, tab: () => _('Découvrir', 'Discover'), h: () => _('Découvrir la réflexion', 'Discover reflection'), ref: () => _('Pour commencer, sans rien mesurer', 'To begin, with nothing to measure'),
+  li: () => [_('Déplacez la lampe et regardez le rayon rebondir.', 'Move the lamp and watch the ray bounce.'), _('Tournez le miroir : le rayon réfléchi tourne aussi.', 'Turn the mirror: the reflected ray turns too.'), _('Comparez les deux angles i et i’.', 'Compare the two angles i and i’.')],
+  task: () => _('Envoyez la lumière sur l’épingle verte : déplacez la lampe ou tournez le miroir.', 'Send the light onto the green pin: move the lamp or turn the mirror.'),
+  win: () => _('Touché ! Bougez encore la lampe : i et i’ restent toujours égaux.', 'Hit! Move the lamp again: i and i’ always stay equal.'),
+  scene: () => { const m = dm(), i = S.d.a + S.d.m, f = ray(), end = add(C0, [sin(f), cos(f)], hit() ? 7.5 : 16), L = lamp(); return { cam: { pts: [[-5.5, -2], [14.5, -2], [-5.5, 10.6], [14.5, 10.6]], el: 50 }, world: world('d', p => { }, [[...goal(), 3]], SCENE.mirrorBody(m.o, m.u, m.n, LM)),
+    over: o => { const b = 90 - m.al; return o.line(C0, add(C0, m.n, 8.6), GREY, 2.4, DASH) + o.beam([L, C0, end]) + (Math.abs(i) > 4 ? o.arc(C0, 2.6, b, b + i, RED) + o.arc(C0, 2.6, b, b - i, BLUE) : '') + o.tag(add(C0, [sin(m.al - i / 2 * 1.15), cos(m.al - i / 2 * 1.15)], 4.5), `i = ${num(Math.abs(i))}°`, RED, 0, i >= 0 ? -26 : 26) + o.tag(add(C0, [sin(m.al + i / 2 * 1.15), cos(m.al + i / 2 * 1.15)], 4.5), `i’ = ${num(Math.abs(i))}°`, BLUE, 0, i >= 0 ? 26 : -26) + torch(o, L, C0) + o.handle(add(C0, m.u, LM / 2 + .3), 'mir', _('Tournez le miroir', 'Turn the mirror'), 1.4, 24) + o.handle(L, 'las', _('Déplacez la lampe', 'Move the lamp'), 0, 32) + (hit() ? o.tag(goal(), _('Touché !', 'Hit!'), GRN, 3.6, 0, -24) : ''); } }; },
+  see: () => `<div class="fields"><div class="eq" style="--c:${RED}"><label>i = ${num(Math.abs(S.d.a + S.d.m))}°</label></div><div class="eq" style="--c:${BLUE}"><label>i’ = ${num(Math.abs(S.d.a + S.d.m))}°</label></div></div><p>${_('Le trait pointillé est la <b>normale</b> : la perpendiculaire au miroir. On mesure toujours les angles à partir d’elle.', 'The dashed line is the <b>normal</b>: the perpendicular to the mirror. Angles are always measured from it.')}</p>`,
+  ctl: () => [{ id: 'la', label: _('Lampe', 'Lamp'), min: -10, max: 72, step: .5, fine: 1, get: () => S.d.a, set: v => { S.d.a = clamp(v, -78 - S.d.m, 78 - S.d.m); if (hit()) S.d.hit = 1; } }, { id: 'mi', label: _('Miroir', 'Mirror'), min: -22, max: 22, step: .5, get: () => S.d.m, set: v => { S.d.m = v; if (hit()) S.d.hit = 1; } }],
+  drag(n, q) { const v = sub2(q, C0); if (n === 'las') ctl('la').set(clamp(atan2(-v[0], v[1]), -10, 72)); else ctl('mi').set(clamp(atan2(-v[1], v[0]), -22, 22)); },
+  acts: () => [{ id: 'new', label: _('Autre cible', 'Another target'), run: newGoal }], done: () => !!S.d.hit,
+  async show(my) { await glide('mi', 0, my, 500); await glide('la', clamp(S.d.g, -10, 72), my); if (!hit()) await glide('mi', clamp((S.d.g - S.d.a) / 2, -22, 22), my); }
+};
+/* Petite lampe posée sur la table, tournée vers p */
+const torch = (o, L, p) => { const a = o.P(L, .4), b = o.P(p, .4), g = atan2(b[1] - a[1], b[0] - a[0]); return `<g transform="translate(${r1(a[0])} ${r1(a[1])}) rotate(${r1(g)}) scale(${o.k})" pointer-events="none"><rect x="-30" y="-12" width="40" height="24" rx="4" fill="${INK}" stroke="#fff" stroke-width="2"/><path d="M10-15L22-18V18L10 15Z" fill="#dfe6ee" stroke="${INK}" stroke-width="2"/><ellipse cx="22" cy="0" rx="4" ry="17" fill="#ffd36b"/><rect x="-22" y="-4" width="12" height="8" rx="2" fill="#e8411f"/></g>`; };
 
-/* ---------- Ce que voit l'œil ---------- */
-function eyeView() {
-  const m = M(), p = P(), e = add(p, out(m, S.eye), EYE), F = unit(sub2(p, e)), see = seen(e, F), im = image(m), a = m.o, b = add(a, m.u, LM); let s = '';
-  const lo = groundLine(see, a, b), hi = groundLine(see, a, b, HM), seg = (g, c, w, x = '') => g ? line(g[0], g[1], c, w, x) : '';
-  s += seg(groundLine(see, add(m.o, m.u, -30), add(m.o, m.u, 40)), INK, 2.5) + seg(groundLine(see, A, p), RED, 3);
-  if (lo && hi) { const box = [lo[0], lo[1], hi[1], hi[0]]; s += `<clipPath id="mc">${poly(box)}</clipPath>` + poly(box, 'fill="#c4d9e6"'); s += `<g clip-path="url(#mc)"><rect y="${VIEW.yh}" width="480" height="200" fill="#e2e4dd"/>` + seg(groundLine(see, im, p), RED, 3);
-    const v = see(im); s += pinView(atan2(v[0], v[1]), v[1], '#c4352c') + '</g>' + poly(box, `fill="none" stroke="${INK}" stroke-width="3"`); }
-  const d = see(A); if (d[1] > 2) s += pinView(atan2(d[0], d[1]), d[1], RED);
-  s += pinView(0, EYE, '#1b2a41');
-  return { top: 1, cap: _('Ce que voit votre œil', 'What your eye sees'), svg: viewBox(s, _('Vue dans le miroir', 'View in the mirror')) };
-}
-const dir = l => l ? _('gauche', 'left') : _('droite', 'right');
-function aimSay() { const o = offset(); return Math.abs(o) < .3 ? _('L’image de A est cachée derrière l’épingle noire : votre œil reçoit le rayon réfléchi. Vous pouvez piquer.', 'The image of A is hidden behind the black pin: your eye receives the reflected ray. You can insert the pins.') : _(`L’image rouge de A est à ${dir(o < 0)} de l’épingle noire. Déplacez l’œil vers la ${dir(S.eye > inc(M(), P()))}.`, `The red image of A is to the ${dir(o < 0)} of the black pin. Move your eye to the ${dir(S.eye > inc(M(), P()))}.`); }
-
-const eyeCtl = () => [{ id: 'eye', label: _('Votre œil', 'Your eye'), min: -5, max: 62, step: .1, fine: .2, get: () => S.eye, set: v => S.eye = v }];
-const eyeDrag = (_n, q) => { const m = M(), v = sub2(q, X(P())); S.eye = clamp(atan2(dotp(v, m.u), dotp(v, m.n)), -5, 62); };
-function stick() {
-  if (Math.abs(offset()) >= .3) { say(aimSay(), false); return; }
-  rec()[slot()] = S.eye; const n = rec().filter(x => x == null).length;
-  if (n) { const j = rec().findIndex(x => x == null); second() ? S.bk = j : S.k = j; S.eye = clamp(S.eye + rnd(7, 12) * (Math.random() < .5 ? -1 : 1), 0, 58); say(_(`C’est fait. Encore ${n}.`, `Done. ${n} to go.`), true); }
-  else say(_('Tous les points sont faits. Retirez le miroir et mesurez.', 'All the points are done. Remove the mirror and measure.'), true);
-}
-const aim = (n, li) => ({
-  tab: () => _('Visée', 'Sighting'), h: () => _('Tracer le rayon réfléchi', 'Trace the reflected ray'), li, stage: stageAim, views: () => [eyeView()], see: aimSay, ctl: eyeCtl, drag: eyeDrag,
-  pts: () => ({ n, cur: slot(), ok: k => rec()[k] != null, pick: k => { second() ? S.bk = k : S.k = k; }, label: k => second() ? pn(PB[k], '’') : pn(k) }),
-  acts: () => [{ id: 'stick', main: rec().some(x => x == null), label: _('Piquer les deux épingles bleues', 'Insert the two blue pins'), run: stick }], done: () => rec().every(x => x != null),
-  async show(my, ok) { while (ok() && rec().some(x => x == null)) { const j = rec().findIndex(x => x == null); second() ? S.bk = j : S.k = j; form(); const i = inc(M(), P()); await glide('eye', i + rnd(-.4, .4), my); if (Math.abs(offset()) >= .3) S.eye = i; await wait(500); if (!ok()) return; stick(); refresh(); if (rec()[j] == null) return; } }
-});
-
-/* Tableau i, i' */
-const readForm = (ks, pre) => () => `<table><thead><tr><th></th><th>i (°)</th><th>i’ (°)</th></tr></thead><tbody>${ks.map((k, j) => `<tr class="${j === slot() ? 'on' : ''}"><th><button data-pt="${j}">${pn(k, pre === 'b' ? '’' : '')}</button></th><td>${inp(pre + 'i' + j, 'i, P' + (k + 1))}</td><td>${inp(pre + 'r' + j, 'i’, P' + (k + 1))}</td></tr>`).join('')}</tbody></table>`;
-const read = (ks, pre, refs) => ({
-  tab: () => _('i et i’', 'i and i’'), h: () => _('Mesurer i et i’', 'Measure i and i’'), ref: refs,
-  li: () => pre === 'a' ? [_('On retire le miroir et on trace les rayons.', 'The mirror is removed and the rays are drawn.'), _('Lisez <b>i</b>, l’angle d’incidence, et <b>i’</b>, l’angle de réflexion. Les deux se comptent à partir de la normale.', 'Read <b>i</b>, the angle of incidence, and <b>i’</b>, the angle of reflection. Both are measured from the normal.')] : [_('La normale a tourné avec le miroir : le rapporteur se pose sur (Δ’).', 'The normal has turned with the mirror: the protractor stands on (Δ’).'), _('Lisez <b>i</b> et <b>i’</b> pour les deux rayons.', 'Read <b>i</b> and <b>i’</b> for the two rays.')],
-  stage: stageRead, see: () => rec()[slot()] == null ? _('Visez d’abord ce point avec les épingles.', 'First sight this point with the pins.') : _('Le 0 est sur la normale. Lisez au milieu du trait, à 1° près.', '0 is on the normal. Read at the middle of the line, within 1°.'),
-  views: () => { const r = rec()[slot()]; return r == null ? [] : [{ cap: _('Rapporteur à la loupe : i', 'Magnified protractor: i'), svg: angleLoupe(inc(M(), P()), RED, -1) }, { cap: _('Rapporteur à la loupe : i’', 'Magnified protractor: i’'), svg: angleLoupe(r, BLUE, 1) }]; },
-  pts: () => ({ n: ks.length, cur: slot(), ok: k => has(pre + 'i' + k) && has(pre + 'r' + k), pick: k => { second() ? S.bk = k : S.k = k; }, label: k => pn(ks[k], pre === 'b' ? '’' : '') }), form: readForm(ks, pre),
-  check(id, v) {
-    const j = +id.slice(2), r = rec()[j]; if (r == null) return { ok: null, msg: _('Visez d’abord ce point avec les épingles.', 'First sight this point with the pins.') };
-    const t = id[1] === 'i' ? inc(M(), P(ks[j])) : r; if (Math.abs(v - t) <= 1.05) return { ok: true, msg: _('Lecture juste.', 'Correct reading.') };
-    return { ok: false, msg: Math.abs(90 - v - t) < 2 ? _('Vous avez peut-être mesuré l’angle avec le miroir : comptez à partir de la normale.', 'You may have measured the angle with the mirror: count from the normal.') : _('Relisez : placez-vous au milieu du trait et comptez les petits traits (1° chacun).', 'Read again: look at the middle of the line and count the small marks (1° each).') };
-  },
-  done: () => ks.every((_k, j) => has(pre + 'i' + j) && has(pre + 'r' + j)),
-  async show(my, ok) { for (let j = 0; j < ks.length && ok(); j++) { if (rec()[j] == null) { say(_('Finissez d’abord la visée.', 'Finish the sighting first.'), false); return; } second() ? S.bk = j : S.k = j; form(); paint(); if (!has(pre + 'i' + j)) fill(pre + 'i' + j, Math.round(inc(M(), P(ks[j])))); if (!has(pre + 'r' + j)) fill(pre + 'r' + j, Math.round(rec()[j])); await wait(700); } }
-});
-
-/* Préparation de la feuille, un trait à la fois */
-const caps = [() => _('Tracer (Δ) et marquer les points P', 'Draw (Δ) and mark the points P'), () => _('Tracer la perpendiculaire et marquer A', 'Draw the perpendicular and mark A'), () => _('Tracer les rayons qui partent de A', 'Draw the rays from A'), () => _('Poser le miroir sur (Δ)', 'Stand the mirror on (Δ)')];
+/* ---------- Préparer la feuille ---------- */
+const caps = [() => _('Tracer (Δ) et les points P', 'Draw (Δ) and the points P'), () => _('Tracer la perpendiculaire et A', 'Draw the perpendicular and A'), () => _('Tracer les rayons', 'Draw the rays'), () => _('Poser le miroir', 'Stand the mirror up')];
+const says = [() => _('La feuille est vide. Commencez par la droite (Δ) : le miroir ira dessus.', 'The sheet is empty. Start with the line (Δ): the mirror will stand on it.'), () => _('Tracez maintenant la perpendiculaire, et marquez A à 10 cm.', 'Now draw the perpendicular, and mark A at 10 cm.'), () => _('Tracez les rayons qui partent de A et passent par P₁ à P₆.', 'Draw the rays that start at A and pass through P₁ to P₆.'), () => _('Posez le miroir debout sur (Δ), sa face brillante vers A.', 'Stand the mirror up on (Δ), its shiny side facing A.')];
+async function trace() { const my = anim; S.pr++; if (S.pr < 4 && !calm.matches) for (grow = 0; grow < 1 && my === anim; grow = Math.min(1, grow + .07)) { draw(); await new Promise(r => setTimeout(r, 32)); } grow = 1; refresh(); }
 const prep = {
   tab: () => _('Feuille', 'Sheet'), h: () => _('Préparer la feuille', 'Prepare the sheet'), ref: () => _('TP 1, procédure', 'TP 1, procedure'),
   li: () => [_('Tracez la droite <b>(Δ)</b> et marquez-y P<sub>1</sub> à P<sub>6</sub>.', 'Draw the line <b>(Δ)</b> and mark P<sub>1</sub> to P<sub>6</sub> on it.'), _('Tracez la perpendiculaire en H, puis marquez <b>A</b> à 10 cm de H.', 'Draw the perpendicular at H, then mark <b>A</b>, 10 cm from H.'), _('Avec la règle, tracez les rayons qui partent de A et passent par P<sub>1</sub> à P<sub>6</sub>.', 'With the ruler, draw the rays from A through P<sub>1</sub> to P<sub>6</sub>.'), _('Posez le miroir debout, sa face réfléchissante sur (Δ), tournée vers A.', 'Stand the mirror up, its reflecting surface on (Δ), facing A.')],
-  stage() { const m = mir(0), n = S.pr; let s = n ? base(n) : `<rect width="100%" height="100%" fill="#fff"/>`; if (n > 2) S.px.forEach(x => s += ln(A, [x, 0], RED, 2)); if (n > 0) S.px.forEach((x, k) => s += text(X([x, n > 3 ? -1.15 : -.55]), pt(k), INK, 18)); if (n > 3) s += mirrorTop(m); return wrap(s, ALT()); },
-  acts: () => S.pr < 4 ? [{ id: 'pr', main: true, label: caps[S.pr](), run: () => { S.pr++; } }] : [], done: () => S.pr > 3,
-  async show(my, ok) { while (ok() && S.pr < 4) { S.pr++; refresh(); await wait(700); } }
+  task: () => says[Math.min(3, S.pr)](), win: () => _('La feuille est prête, comme au laboratoire.', 'The sheet is ready, as in the laboratory.'),
+  scene: () => { const n = S.pr, f = grow, g = k => n > k ? 1 : n === k ? f : 0; return { cam: { pts: [[-4.5, -3], [14, -3], [-4.5, 12.4], [14, 12.4]], el: 54 }, world: world(`p${n},${f.toFixed(2)}`, p => { if (n) { delta(p, g(1)); if (g(1) === 1) points(p); } if (n > 1) perp(p, g(2)); if (n > 2) S.px.forEach(x => p.line(A, [x, 0], RED, .06, 0, g(3))); }, n > 3 ? [[0, 10, 0]] : [], n > 3 ? body(mir(0)) : null) }; },
+  acts: () => S.pr < 4 ? [{ id: 'pr', main: true, label: caps[S.pr](), run: trace }] : [], done: () => S.pr > 3 && grow === 1
 };
 
-/* Graphique i'(i) */
-const lsq = () => { let a = 0, b = 0; for (let j = 0; j < 6; j++) { const x = val('ai' + j), y = val('ar' + j); a += x * x; b += x * y; } return b / a; };
-const law = {
-  tab: () => _('Loi', 'Law'), h: () => _('Trouver la loi', 'Find the law'), ref: () => _('TP 1, partie a, questions 1 à 3', 'TP 1, part a, questions 1 to 3'),
-  li: () => [_('Réglez la <b>droite</b> : elle part de 0 et passe au milieu des points.', 'Adjust the <b>line</b>: it starts at 0 and passes through the middle of the points.'), _('Calculez i’ / i au point orange. Que remarquez-vous ?', 'Calculate i’ / i at the orange point. What do you notice?')],
-  stage: () => graph({ label: 'i’(i)', x: { from: 0, per: 5, n: 8, name: _('i (degrés)', 'i (degrees)') }, y: { from: 0, per: 5, n: 9, name: _('i’ (degrés)', 'i’ (degrees)') }, body: (x, y) => { let s = line([x(0), y(0)], [x(40), y(40 * S.h)], INK, 3); for (let j = 0; j < 6; j++) if (has('ai' + j) && has('ar' + j)) s += plus([x(val('ai' + j)), y(val('ar' + j))]); return s + dot([x(30), y(30 * S.h)], 9, '#e07b00') + handle([x(30), y(30 * S.h)], 'h'); } }).svg,
-  see: () => _(`Point orange : i = 30°, i’ = ${num(30 * S.h, 1)}°.`, `Orange point: i = 30°, i’ = ${num(30 * S.h, 1)}°.`),
-  ctl: () => [{ id: 'h', label: _('Droite', 'Line'), min: .6, max: 1.35, step: .005, get: () => S.h, set: v => S.h = v }], drag: (_n, q) => { S.h = clamp((80 + 9 * 40 + 40 - 80 - q[1]) / 40 * 5 / 30, .6, 1.35); },
-  form: () => `<div class="eq">${frac('i’', 'i')} = ${inp('k', 'i’ / i')}</div>`,
-  check(id, v) { if (!steps1[2].done()) return { ok: null, msg: _('Il manque des mesures : finissez d’abord le tableau.', 'Some measurements are missing: finish the table first.') }; if (Math.abs(S.h - lsq()) > .025) return { ok: false, msg: _('La droite ne passe pas encore au milieu des points.', 'The line does not pass through the middle of the points yet.') }; return Math.abs(v - S.h) <= .012 ? { ok: true, msg: _('Les deux angles sont égaux, à l’erreur de lecture près. La loi est i’ = i.', 'The two angles are equal, within the reading error. The law is i’ = i.') } : { ok: false, msg: _('Divisez i’ par i au point orange.', 'Divide i’ by i at the orange point.') }; },
-  done: () => has('k'), async show(my, ok) { if (!steps1[2].done()) { say(_('Finissez d’abord le tableau.', 'Finish the table first.'), false); return; } await glide('h', lsq(), my); if (ok()) fill('k', S.h.toFixed(2)); }
-};
+/* ---------- Viser ---------- */
+const dir = l => l ? _('gauche', 'left') : _('droite', 'right');
+const aimKey = m => `a${second()}${cur()}${rec()[slot()] != null}`;
+function aimScene() {
+  const m = M(), k = cur(), p = P(), q = rec()[slot()], d = q == null ? null : out(m, q), { E, F } = eyeAt(), i = inc(m, p), r = out(m, i);
+  return { cam: { pts: [[-2.5, -3], [14.5, -3], [-2.5, 12.4], [14.5, 12.4]], el: 54 }, E, F,
+    world: world(aimKey(m), s => { delta(s); perp(s); if (second()) delta2(s); S.px.forEach((x, j) => s.dot([x, 0])); s.line(A, p, RED, .07); if (d) s.line(p, add(p, d, 9.6), BLUE, .07); s.text(add(p, [0, second() ? 1 : .95]), pt(k, second() ? '’' : ''), INK, .85); }, [[...A, 0], [...add(p, m.n, .1), 1], ...(d ? [[...add(p, d, 3.4), 2], [...add(p, d, 6.8), 2]] : [])], body(m)),
+    over: o => (S.light ? o.beam([A, p, add(p, r, 15)]) : '') + o.line(E, p, BLUE, 2.4, DASH) + o.eye(E, F) + (q == null ? o.handle(E, 'eye', _('Faites glisser l’œil', 'Drag the eye'), 1) : '') };
+}
+const aimMeter = () => { if (rec()[slot()] != null) return { v: 0, ok: true, txt: _('Épingles piquées', 'Pins inserted') }; const o = offset(); return Math.abs(o) < .32 ? { v: o / 7, ok: true, txt: _('Aligné : une seule épingle visible', 'Aligned: only one pin visible') } : { v: o / 7, ok: false, txt: Math.abs(o) < 1.3 ? _('Presque…', 'Almost…') : _(`L’image rouge est à ${dir(o < 0)}`, `The red image is on the ${dir(o < 0)}`) }; };
+/* Repli sans WebGL : la même vue en dessin simple */
+function flatEye() {
+  const m = M(), p = P(), { E, F } = eyeAt(), see = seen(E, F), im = image(m), a = m.o, b = add(a, m.u, LM), lo = groundLine(see, a, b), hi = groundLine(see, a, b, 2.9), seg = (g, c, w) => g ? line(g[0], g[1], c, w) : ''; let s = seg(groundLine(see, A, p), RED, 3);
+  if (lo && hi) { const box = [lo[0], lo[1], hi[1], hi[0]], v = see(im); s += `<clipPath id="mc">${poly(box)}</clipPath>${poly(box, 'fill="#c4d9e6"')}<g clip-path="url(#mc)"><rect y="${VIEW.yh}" width="480" height="200" fill="#e2e4dd"/>${seg(groundLine(see, im, p), RED, 3)}${pinView(atan2(v[0], v[1]), v[1], '#c4352c')}</g>${poly(box, `fill="none" stroke="${INK}" stroke-width="3"`)}`; }
+  return viewBox(s + pinView(0, EYE, '#1b2a41'), _('Vue dans le miroir', 'View in the mirror'));
+}
+function stick() {
+  if (rec()[slot()] != null) return; if (Math.abs(offset()) >= .32) { say(_(`Pas encore aligné : déplacez l’œil vers la ${dir(S.eye > inc(M(), P()))}.`, `Not aligned yet: move your eye to the ${dir(S.eye > inc(M(), P()))}.`), false); return; }
+  rec()[slot()] = S.eye; const n = rec().filter(x => x == null).length; say(n ? _(`Bien visé ! Encore ${n}.`, `Well aimed! ${n} to go.`) : '', true); if (n) later(() => { setSlot(rec().findIndex(x => x == null)); S.eye = clamp(S.eye + rnd(8, 14) * (S.eye > 26 ? -1 : 1), 0, 58); say(''); }, 1300);
+}
+const aim = (n, li, ref) => ({
+  light: true, live: true, tab: () => _('Visée', 'Sighting'), h: () => _('Tracer le rayon réfléchi', 'Trace the reflected ray'), li, ref, scene: aimScene,
+  task: () => { const d = second() ? '’' : ''; return rec()[slot()] != null ? _('Les épingles bleues marquent le rayon réfléchi.', 'The blue pins mark the reflected ray.') : Math.abs(offset()) < .32 ? _('C’est aligné ! Piquez les épingles bleues.', 'Aligned! Insert the blue pins.') : _(`Point ${pn(cur(), d)} : déplacez l’œil pour cacher l’épingle rouge derrière la noire.`, `Point ${pn(cur(), d)}: move your eye to hide the red pin behind the black one.`); },
+  win: () => _('Tous les rayons réfléchis sont marqués. On peut mesurer les angles.', 'All the reflected rays are marked. We can measure the angles.'),
+  views: () => { const { E, F } = eyeAt(); return [{ cap: _('Ce que voit votre œil dans le miroir', 'What your eye sees in the mirror'), eye: { E, F, world: aimScene().world }, meter: aimMeter(), flat: flatEye }]; },
+  ctl: () => [{ id: 'eye', label: _('Votre œil', 'Your eye'), min: -4, max: 62, step: .1, fine: .2, get: () => S.eye, set: v => { if (rec()[slot()] == null) S.eye = v; } }],
+  drag: (_n, q) => { const m = M(), v = sub2(q, P()); S.eye = clamp(atan2(dotp(v, m.u), dotp(v, m.n)), -4, 62); },
+  pts: () => ({ n, cur: slot(), ok: k => rec()[k] != null, pick: k => { setSlot(k); if (rec()[k] != null) S.eye = rec()[k]; }, label: k => second() ? pn(PB[k], '’') : pn(k) }),
+  acts: () => rec()[slot()] == null ? [{ id: 'stick', main: true, label: _('Piquer les épingles', 'Insert the pins'), run: stick }] : rec().every(x => x != null) ? [] : [{ id: 'redo', label: _('Refaire ce point', 'Redo this point'), run: () => { rec()[slot()] = null; } }], done: () => rec().every(x => x != null),
+  async show(my, ok) { const j = rec()[slot()] == null ? slot() : rec().findIndex(x => x == null); setSlot(j); refresh(); const i = inc(M(), P()); await glide('eye', i + rnd(-.35, .35), my); if (Math.abs(offset()) >= .32) S.eye = i; await wait(500); if (ok()) stick(); }
+});
 
-/* Image de A */
-const Z = 34, XI = p => [(p[0] + 5.2) * Z, (p[1] + 13) * Z];
-const img = {
-  tab: () => _('Image', 'Image'), h: () => _('Construire l’image de A', 'Construct the image of A'), ref: () => _('TP 1, partie a, questions 4 à 6', 'TP 1, part a, questions 4 to 6'),
-  li: () => [_('On prolonge les rayons réfléchis derrière le miroir, en pointillés.', 'The reflected rays are extended behind the mirror with dashed lines.'), _('Placez le repère là où ils se croisent : c’est <b>A’</b>, l’image de A.', 'Put the marker where they cross: this is <b>A’</b>, the image of A.'), _('Lisez HA’ sur la règle et comparez avec HA = 10 cm.', 'Read HA’ on the ruler and compare it with HA = 10 cm.')],
-  stage() {
-    const m = mir(0); let s = `<rect width="100%" height="100%" fill="#fff"/>` + line(XI([-5, 0]), XI([10.5, 0]), INK, 3) + text(XI([9.8, .9]), '(Δ)', INK, 20) + line(XI([0, -12.6]), XI([0, 3]), GREY, 1.5, DASH) + text(XI([-.5, .9]), 'H', INK, 20);
-    S.q.forEach((r, k) => { if (r == null) return; const p = P(k, m), d = out(m, r); s += line(XI(p), XI(add(p, d, 4)), BLUE, 2.4) + line(XI(p), XI(add(p, d, -13.6)), BLUE, 1.6, DASH); });
-    if (S.mkd) { s += poly([[0, 0], [-1.3, 0], [-1.3, -12], [0, -12]].map(XI), 'fill="#ffd9a8" fill-opacity=".45" stroke="#9a5a2a"'); for (let c = 0; c <= 12; c++) { s += line(XI([0, -c]), XI([-.45, -c]), '#7a4218', 1.6); if (c % 2 === 0) s += `<text x="${XI([-.9, 0])[0]}" y="${XI([0, -c])[1] + 5}" font-size="16" fill="#7a4218" text-anchor="middle">${c}</text>`; } }
-    const c = XI(S.mk); s += `<path d="M${c[0] - 16} ${c[1]}h32M${c[0]} ${c[1] - 16}v32" stroke="${RED}" stroke-width="2.6"/>` + (S.mkd ? text(add(c, [26, -12]), 'A’', RED, 24) : '') + handle(c, 'mk', 24); return `<svg viewBox="0 0 ${16 * Z} ${17 * Z}" role="img" aria-label="${ALT()}">${s}</svg>`;
+/* ---------- Lire les angles ---------- */
+function readScene() {
+  const m = M(), k = cur(), p = P(), r = rec()[slot()], i = inc(m, p), b = 90 - m.al;
+  return { cam: { pts: [add(p, [-4.9, -1.5]), add(p, [4.9, -1.5]), add(p, [-4.9, 5.9]), add(p, [4.9, 5.9])], el: 90 }, world: world(`r${second()}${k}${r}`, s => { delta(s); perp(s); if (second()) delta2(s); s.prot(p, 4.6, b).line(p, add(p, m.n, 6.6), GREY, .05, 1).line(A, p, RED, .075); if (r != null) s.line(p, add(p, out(m, r), 9), BLUE, .075); s.dot(p, .1).text(add(p, [0, -.75]), pt(k, second() ? '’' : ''), INK, .8); }),
+    over: o => r == null ? '' : o.arc(p, 2.1, b, b + i, RED) + o.arc(p, 2.1, b, b - r, BLUE) + o.tag(add(p, [cos(b + i / 2), sin(b + i / 2)], 2.9), 'i', RED, 0, i < 14 ? -14 : 0) + o.tag(add(p, [cos(b - r / 2), sin(b - r / 2)], 2.9), 'i’', BLUE, 0, r < 14 ? 14 : 0) };
+}
+const need = () => ({ ok: null, msg: _('Visez d’abord ce point avec les épingles.', 'First sight this point with the pins.') });
+const read = (ks, pre, ref) => ({
+  tab: () => _('i et i’', 'i and i’'), h: () => _('Mesurer i et i’', 'Measure i and i’'), ref, scene: readScene,
+  li: () => pre === 'a' ? [_('On retire le miroir et on trace les rayons.', 'The mirror is removed and the rays are drawn.'), _('Lisez <b>i</b>, l’angle d’incidence, et <b>i’</b>, l’angle de réflexion. Les deux se comptent à partir de la normale.', 'Read <b>i</b>, the angle of incidence, and <b>i’</b>, the angle of reflection. Both are measured from the normal.')] : [_('La normale a tourné avec le miroir : le rapporteur se pose sur (Δ’).', 'The normal has turned with the mirror: the protractor stands on (Δ’).'), _('Lisez <b>i</b> et <b>i’</b> pour les deux rayons.', 'Read <b>i</b> and <b>i’</b> for the two rays.')],
+  task: () => rec()[slot()] == null ? need().msg : _(`Point ${pn(cur(), pre === 'b' ? '’' : '')} : lisez les deux angles là où les traits coupent le rapporteur.`, `Point ${pn(cur(), pre === 'b' ? '’' : '')}: read the two angles where the lines cross the protractor.`),
+  win: () => _('Tableau complet. Comparez les deux colonnes dans le cahier, plus bas.', 'The table is complete. Compare the two columns in the lab book below.'),
+  views: () => { const r = rec()[slot()], j = slot(), h = helped(pre + 'i' + j, pre + 'r' + j); return r == null ? [] : [{ cap: _('À la loupe : i, en rouge', 'Magnified: i, in red'), svg: angleLoupe(inc(M(), P()), RED, -1, h) }, { cap: _('À la loupe : i’, en bleu', 'Magnified: i’, in blue'), svg: angleLoupe(r, BLUE, 1, h) }]; },
+  pts: () => ({ n: ks.length, cur: slot(), ok: k => has(pre + 'i' + k) && has(pre + 'r' + k), pick: setSlot, label: k => pn(ks[k], pre === 'b' ? '’' : '') }),
+  form: () => rec()[slot()] == null ? '' : `<div class="fields">${ask('i', pre + 'i' + slot(), '°', RED)}${ask('i’', pre + 'r' + slot(), '°', BLUE)}${verify()}</div>`,
+  check(id, v) {
+    const j = +id.slice(2), r = rec()[j]; if (r == null) return need(); const t = id[1] === 'i' ? inc(M(), P(ks[j])) : r; if (Math.abs(v - t) <= 1.05) return { ok: true, msg: _('Juste !', 'Correct!') };
+    return { ok: false, msg: Math.abs(90 - v - t) < 2 ? _('Vous avez mesuré l’angle avec le miroir : comptez à partir de la normale, au 0.', 'You measured the angle with the mirror: count from the normal, at 0.') : (S.bad[id] || 0) >= 1 ? _('Presque : regardez la loupe, tous les degrés y sont maintenant écrits.', 'Not quite: look at the magnifier, all the degrees are now written there.') : _('Pas encore : comptez les petits traits dans la loupe, 1° chacun.', 'Not yet: count the small marks in the magnifier, 1° each.') };
   },
-  views() { if (S.mkd) return [{ cap: _('La règle à la loupe, le 0 est en H', 'The magnified ruler, 0 is at H'), svg: rulerLoupe(-S.mk[1]) }]; const m = mir(0), k = 70, q = p => [240 + (p[0] - S.mk[0]) * k, 90 + (p[1] - S.mk[1]) * k]; let s = '<rect width="480" height="180" fill="#fff"/>'; S.q.forEach((r, j) => { if (r != null) { const p = P(j, m), d = out(m, r); s += line(q(add(p, d, -5)), q(add(p, d, -16)), BLUE, 3, DASH); } }); return [{ top: 1, cap: _('Le croisement, à la loupe', 'The crossing, magnified'), svg: `<svg viewBox="0 0 480 180" role="img" aria-label="${_('Croisement des rayons', 'Crossing of the rays')}">${s}<path d="M214 90h52M240 64v52" stroke="${RED}" stroke-width="3"/></svg>` }]; },
-  ctl: () => [{ id: 'mx', label: _('Repère ↔', 'Marker ↔'), min: -4, max: 6, step: .05, get: () => S.mk[0], set: v => { S.mk[0] = v; S.mkd = 0; } }, { id: 'my', label: _('Repère ↕', 'Marker ↕'), min: 4, max: 12.5, step: .05, get: () => -S.mk[1], set: v => { S.mk[1] = -v; S.mkd = 0; } }],
-  drag: (_n, q) => { S.mk = [clamp(q[0] / Z - 5.2, -4, 6), clamp(q[1] / Z - 13, -12.5, -4)]; S.mkd = 0; },
-  acts: () => S.mkd ? [] : [{ id: 'mark', main: true, label: _('Marquer A’ ici', 'Mark A’ here'), run() { if (S.q.some(r => r == null)) return say(_('Finissez d’abord la visée.', 'Finish the sighting first.'), false); if (Math.hypot(...sub2(S.mk, cross())) > .4) return say(_('Le repère n’est pas au croisement : regardez la loupe et rapprochez-le.', 'The marker is not at the crossing: look at the magnifier and bring it closer.'), false); S.mkd = 1; say(_('A’ est marqué. Lisez HA’ sur la règle, à 1 mm près.', 'A’ is marked. Read HA’ on the ruler, within 1 mm.'), true); } }],
-  form: () => S.mkd ? `<div class="eq">HA’ = ${inp('ha', 'HA’')} cm</div>` + (has('ha') ? QZ().map((z, i) => quiz('z' + i, ...z)).join('') : '') : '',
-  check: (id, v) => { if (Math.abs(v + S.mk[1]) <= .105) { setTimeout(form); return { ok: true, msg: _('Lecture juste. Répondez maintenant aux trois questions.', 'Correct reading. Now answer the three questions.') }; } return { ok: false, msg: v > 20 ? _('Écrivez la distance en centimètres, par exemple 9,7.', 'Type the distance in centimetres, for example 9.7.') : _('Relisez HA’ : chaque petit trait vaut 1 mm.', 'Read HA’ again: each small mark is 1 mm.') }; },
-  done: () => S.mkd && has('ha') && [1, 0, 1].every((g, i) => S.qz['z' + i] === g),
-  async show(my, ok) { if (S.q.some(r => r == null)) { say(_('Finissez d’abord la visée.', 'Finish the sighting first.'), false); return; } const c = cross(); await glide('mx', c[0], my); await glide('my', -c[1], my); if (!ok()) return; S.mkd = 1; refresh(); await wait(600); fill('ha', (-S.mk[1]).toFixed(1)); [1, 0, 1].forEach((g, i) => S.qz['z' + i] = g); }
+  after() { const j = ks.findIndex((_k, i) => !(has(pre + 'i' + i) && has(pre + 'r' + i))); if (j >= 0) { setSlot(j); say(''); } }, done: () => ks.every((_k, j) => has(pre + 'i' + j) && has(pre + 'r' + j)),
+  async show(my, ok) { const j = slot(); if (rec()[j] == null) return say(need().msg, false); if (!has(pre + 'i' + j)) { fill(pre + 'i' + j, Math.round(inc(M(), P(ks[j])))); await wait(600); } if (ok() && !has(pre + 'r' + j)) fill(pre + 'r' + j, Math.round(rec()[j])); await wait(700); if (ok()) this.after(); }
+});
+
+/* ---------- La loi ---------- */
+const lsq = () => { let a = 0, b = 0; for (let j = 0; j < 6; j++) { const x = val('ai' + j), y = val('ar' + j); a += x * x; b += x * y; } return b / a; };
+const tableOk = () => steps1[3].done(), fitOk = () => tableOk() && Math.abs(S.h - lsq()) < .025;
+const law = {
+  live: true, tab: () => _('Loi', 'Law'), h: () => _('Trouver la loi', 'Find the law'), ref: () => _('TP 1, partie a, questions 1 à 3', 'TP 1, part a, questions 1 to 3'),
+  li: () => [_('Réglez la <b>droite</b> : elle part de 0 et passe au milieu des points.', 'Adjust the <b>line</b>: it starts at 0 and passes through the middle of the points.'), _('Calculez i’ / i au point orange. Que remarquez-vous ?', 'Calculate i’ / i at the orange point. What do you notice?')],
+  task: () => !tableOk() ? _('Il manque des mesures : finissez d’abord l’étape « i et i’ ».', 'Some measurements are missing: finish the step “i and i’” first.') : fitOk() ? _('La droite passe bien. Divisez maintenant i’ par i au point orange.', 'The line fits. Now divide i’ by i at the orange point.') : _('Tirez le point orange pour que la droite passe au milieu des croix rouges.', 'Pull the orange point until the line passes through the middle of the red crosses.'),
+  win: () => _('i’ / i vaut 1 : les deux angles sont égaux. C’est la loi de la réflexion, i’ = i.', 'i’ / i is 1: the two angles are equal. This is the law of reflection, i’ = i.'),
+  svg: () => graph({ label: 'i’(i)', x: { from: 0, per: 5, n: 8, name: _('i (degrés)', 'i (degrees)') }, y: { from: 0, per: 5, n: 9, name: _('i’ (degrés)', 'i’ (degrees)') }, body: (x, y) => { let s = line([x(0), y(0)], [x(40), y(40 * S.h)], fitOk() ? GRN : INK, 3.4); for (let j = 0; j < 6; j++) if (has('ai' + j) && has('ar' + j)) s += plus([x(val('ai' + j)), y(val('ar' + j))]); return s + dot([x(30), y(30 * S.h)], 10, ORA) + handle([x(30), y(30 * S.h)], 'h', 30); } }).svg,
+  see: () => _(`Au point orange : i = 30° et i’ = ${num(30 * S.h, 1)}°.`, `At the orange point: i = 30° and i’ = ${num(30 * S.h, 1)}°.`),
+  ctl: () => [{ id: 'h', label: _('Droite', 'Line'), min: .6, max: 1.35, step: .005, get: () => S.h, set: v => S.h = v }], drag: (_n, q) => { S.h = clamp((400 - q[1]) / 40 * 5 / 30, .6, 1.35); },
+  form: () => fitOk() ? `<div class="fields"><div class="eq">${frac('i’', 'i')} = ${num(30 * S.h, 1)} ÷ 30 = ${inp('k', 'i’ / i')}</div>${verify()}</div>` : '',
+  check: (_id, v) => !fitOk() ? { ok: null, msg: _('Placez d’abord la droite au milieu des croix.', 'First put the line through the middle of the crosses.') } : Math.abs(v - S.h) <= .012 ? { ok: true, msg: '' } : { ok: false, msg: _(`Tapez ${num(30 * S.h, 1)} ÷ 30 dans la calculatrice.`, `Type ${num(30 * S.h, 1)} ÷ 30 in the calculator.`) },
+  done: () => has('k'), async show(my, ok) { if (!tableOk()) return; if (!fitOk()) { await glide('h', lsq(), my); return; } if (ok()) fill('k', S.h.toFixed(2)); }
 };
+
+/* ---------- L'image de A ---------- */
 const QZ = () => [
   [_('Les rayons prolongés se coupent :', 'The extended rays cross:'), [_('en des points éloignés', 'at points far apart'), _('presque au même point', 'almost at the same point')], 1, _('Les croisements tiennent dans quelques millimètres : c’est l’erreur normale de la visée.', 'The crossings lie within a few millimetres: this is the normal error of the sighting.')],
   [_('La lumière passe-t-elle vraiment par A’ ?', 'Does light really pass through A’?'), [_('non : A’ est virtuelle', 'no: A’ is virtual'), _('oui : A’ est réelle', 'yes: A’ is real')], 0, _('Il n’y a pas de lumière derrière le miroir : les rayons semblent seulement venir de A’.', 'There is no light behind the mirror: the rays only seem to come from A’.')],
-  [_('Par rapport au miroir, A et A’ sont :', 'With respect to the mirror, A and A’ are:'), [_('à des distances différentes', 'at different distances'), _('symétriques', 'symmetrical')], 1, _('HA’ et HA = 10 cm sont égales, à l’erreur de mesure près.', 'HA’ and HA = 10 cm are equal, within the measurement error.')]];
+  [_('Par rapport au miroir, A et A’ sont :', 'With respect to the mirror, A and A’ are:'), [_('à des distances différentes', 'at different distances'), _('symétriques', 'symmetrical')], 1, _('HA’ et HA = 10 cm sont égales, à l’erreur de mesure près.', 'HA’ and HA = 10 cm are equal, within the measurement error.')]], GOOD = [1, 0, 1];
+const aimed = () => S.q.every(r => r != null);
+const mark = () => { if (Math.hypot(...sub2(S.mk, cross())) > .42) return say(_('Pas tout à fait : mettez la croix là où les traits se coupent, dans la loupe.', 'Not quite: put the cross where the lines meet, in the magnifier.'), false); S.mkd = 1; say(''); };
+const img = {
+  live: true, tab: () => _('Image', 'Image'), h: () => _('Construire l’image de A', 'Construct the image of A'), ref: () => _('TP 1, partie a, questions 4 à 6', 'TP 1, part a, questions 4 to 6'),
+  li: () => [_('On prolonge les rayons réfléchis derrière le miroir, en pointillés.', 'The reflected rays are extended behind the mirror with dashed lines.'), _('Placez le repère là où ils se croisent : c’est <b>A’</b>, l’image de A.', 'Put the marker where they cross: this is <b>A’</b>, the image of A.'), _('Lisez HA’ sur la règle et comparez avec HA = 10 cm.', 'Read HA’ on the ruler and compare it with HA = 10 cm.')],
+  task: () => !aimed() ? _('Finissez d’abord la visée des six points.', 'Finish sighting the six points first.') : !S.mkd ? _('Les rayons réfléchis semblent venir d’un même point. Glissez la croix rouge dessus.', 'The reflected rays seem to come from one point. Drag the red cross onto it.') : !has('ha') ? _('Lisez sur la règle la distance entre H et A’.', 'Read on the ruler the distance between H and A’.') : _('Dernières questions : cliquez sur la bonne réponse.', 'Last questions: click the right answer.'),
+  win: () => _('A’ est l’image virtuelle de A, symétrique par rapport au miroir.', 'A’ is the virtual image of A, symmetrical with respect to the mirror.'),
+  scene: () => { const m = mir(0); return { cam: { pts: [[-5.4, -13], [11, -13], [-5.4, 2.6], [11, 2.6]], el: 90 }, world: world(`i${S.mkd}${S.q.join()}`, s => { delta(s); s.line([0, -14], [0, 10], GREY, .05, 1).text([-.75, .85], 'H'); S.q.forEach((r, k) => { if (r == null) return; const p = P(k, m), d = out(m, r); s.line(p, add(p, d, 9), BLUE, .07).line(p, add(p, d, -14), BLUE, .045, 1); }); if (S.mkd) ruler(s); }), over: o => { const c = o.P(S.mk), w = 17 * o.k; return `<path d="M${r1(c[0] - w)} ${r1(c[1])}h${2 * w}M${r1(c[0])} ${r1(c[1] - w)}v${2 * w}" stroke="${RED}" stroke-width="3.4" pointer-events="none"/>` + (S.mkd ? o.tag(S.mk, 'A’', RED, 0, 34, -20) : aimed() ? o.handle(S.mk, 'mk', _('Glissez la croix', 'Drag the cross')) : ''); } }; },
+  views() { if (!aimed()) return []; if (S.mkd) return [{ cap: _('La règle à la loupe (le 0 est en H)', 'The magnified ruler (0 is at H)'), svg: rulerLoupe(-S.mk[1]) }]; const m = mir(0), k = 66, q = p => [240 + (p[0] - S.mk[0]) * k, 105 + (p[1] - S.mk[1]) * k]; let s = '<rect width="480" height="210" fill="#fdfcf9"/>'; S.q.forEach((r, j) => { const p = P(j, m), d = out(m, r); s += line(q(add(p, d, -4)), q(add(p, d, -17)), BLUE, 3, DASH); }); return [{ cap: _('Autour de la croix, à la loupe', 'Around the cross, magnified'), svg: `<svg viewBox="0 0 480 210" role="img" aria-label="${_('Croisement des rayons', 'Crossing of the rays')}">${s}<path d="M210 105h60M240 75v60" stroke="${RED}" stroke-width="3.4"/></svg>` }]; },
+  ctl: () => S.mkd || !aimed() ? [] : [{ id: 'mx', label: _('Croix : gauche, droite', 'Cross: left, right'), min: -4, max: 8, step: .05, fine: .1, get: () => S.mk[0], set: v => S.mk[0] = v }, { id: 'my', label: _('Croix : bas, haut', 'Cross: down, up'), min: 3, max: 12.5, step: .05, fine: .1, get: () => -S.mk[1], set: v => S.mk[1] = -v }],
+  drag: (_n, q) => { S.mk = [clamp(q[0], -4, 8), clamp(q[1], -12.5, -3)]; }, acts: () => !aimed() ? [] : S.mkd ? (has('ha') ? [] : [{ id: 'mv', label: _('Déplacer la croix', 'Move the cross'), run: () => { S.mkd = 0; } }]) : [{ id: 'mark', main: true, label: _('Marquer A’ ici', 'Mark A’ here'), run: mark }],
+  form: () => !S.mkd ? '' : !has('ha') ? `<div class="fields">${ask('HA’', 'ha', 'cm')}${verify()}</div>` : `<div class="eq">HA’ = ${S.v.ha} cm</div>` + QZ().map((z, i) => i === 0 || S.qz['z' + (i - 1)] === GOOD[i - 1] ? quiz('z' + i, ...z) : '').join(''),
+  check: (_id, v) => Math.abs(v + S.mk[1]) <= .105 ? { ok: true, msg: '' } : { ok: false, msg: v > 20 ? _('Écrivez la distance en centimètres, par exemple 9,7.', 'Type the distance in centimetres, for example 9.7.') : _('Pas encore : chaque petit trait vaut 1 mm, soit 0,1 cm.', 'Not yet: each small mark is 1 mm, that is 0.1 cm.') },
+  done: () => S.mkd && has('ha') && GOOD.every((g, i) => S.qz['z' + i] === g),
+  async show(my, ok) { if (!aimed()) return; if (!S.mkd) { const c = cross(); await glide('mx', c[0], my, 700); await glide('my', -c[1], my, 700); if (ok()) mark(); } else if (!has('ha')) fill('ha', (-S.mk[1]).toFixed(1)); else { const i = GOOD.findIndex((g, j) => S.qz['z' + j] !== g); S.qz['z' + i] = GOOD[i]; } }
+};
+/* Règle en papier posée le long de HA', le 0 en H */
+function ruler(s) { const g = s; g.line([-.55, .2], [-.55, -12.4], '#ffe1b8', 1.1); g.line([0, .2], [0, -12.4], '#9a5a2a', .05).line([-1.1, .2], [-1.1, -12.4], '#9a5a2a', .04); for (let k = 0; k <= 120; k++) g.line([0, -k / 10], [k % 10 ? k % 5 ? -.18 : -.28 : -.42, -k / 10], '#7a4218', k % 10 ? .02 : .04); for (let c = 0; c <= 12; c++) g.text([-.76, -c], c, '#7a4218', .5); }
 
 /* ---------- Deuxième position ---------- */
 const turn = {
   tab: () => 'α', h: () => _('Tourner le miroir de α', 'Turn the mirror by α'), ref: () => _('TP 1, procédure, deuxième position', 'TP 1, procedure, second position'),
   li: () => [_('On trace une autre droite <b>(Δ’)</b>, qui fait un petit angle α avec (Δ).', 'Another line <b>(Δ’)</b> is drawn, at a small angle α with (Δ).'), _('On prolonge les rayons AP<sub>2</sub> et AP<sub>6</sub> jusqu’à (Δ’) : ils la coupent en P’<sub>2</sub> et P’<sub>6</sub>.', 'The rays AP<sub>2</sub> and AP<sub>6</sub> are extended to (Δ’): they meet it at P’<sub>2</sub> and P’<sub>6</sub>.'), _('Lisez l’angle <b>α</b> au rapporteur.', 'Read the angle <b>α</b> with the protractor.')],
-  stage() { const m = m2(); let s = base(); s += protractor(X(m.o), 5.2 * U, 0, -1) + ln(add(m.o, m.u, -1), add(m.o, m.u, 16), INK, 3) + text(add(X(add(m.o, m.u, 15.6)), [10, -14]), '(Δ’)', INK, 21); PB.forEach(k => { s += ln(A, P(k, m), RED, 2.2) + dot(X(P(k, m)), 4.5, INK) + text(add(X(P(k, m)), [4, -14]), pt(k, '’'), INK, 18); }); return wrap(s, ALT()); },
-  views: () => [{ cap: _('Le rapporteur à la loupe, le 0 est sur (Δ)', 'The magnified protractor, 0 is on (Δ)'), svg: angleLoupe(S.al, INK, -1) }], form: () => `<div class="eq">α = ${inp('al', 'α')} °</div>`,
-  check: (id, v) => Math.abs(v - S.al) <= 1.05 ? { ok: true, msg: _('Lecture juste. Passez à la visée.', 'Correct reading. Go to the sighting.') } : { ok: false, msg: _('Relisez α : le 0 est sur (Δ), on lit là où passe (Δ’).', 'Read α again: 0 is on (Δ), read where (Δ’) passes.') },
-  done: () => has('al'), async show() { fill('al', Math.round(S.al)); }
+  task: () => _('Le miroir va tourner un peu, de (Δ) à (Δ’). Lisez l’angle α entre les deux droites.', 'The mirror will turn a little, from (Δ) to (Δ’). Read the angle α between the two lines.'), win: () => _('Vous connaissez α. Le miroir est maintenant posé sur (Δ’).', 'You know α. The mirror now stands on (Δ’).'),
+  scene: () => { const m = m2(); return { cam: { pts: [[-4, -4], [8, -4], [-4, 1.6], [8, 1.6]], el: 90 }, world: world('t', s => { delta(s); s.prot(m.o, 4.3, 0, 0, 90, -1); delta(s); delta2(s); s.dot(m.o); PB.forEach(k => s.line(A, P(k, m), RED, .05).dot(P(k, m)).text(add(P(k, m), [.1, -.8]), pt(k, '’'), INK, .7)); }), over: o => o.arc(m.o, 2.6, 0, -m.al, '#8a3fc0', 4) + o.tag(add(m.o, [cos(m.al / 2), -sin(m.al / 2)], 6.6), 'α', '#8a3fc0') }; },
+  views: () => [{ cap: _('Le rapporteur à la loupe (le 0 est sur (Δ))', 'The magnified protractor (0 is on (Δ))'), svg: angleLoupe(S.al, INK, -1, helped('al')) }], form: () => `<div class="fields">${ask('α', 'al', '°')}${verify()}</div>`,
+  check: (_id, v) => Math.abs(v - S.al) <= 1.05 ? { ok: true, msg: _('Juste !', 'Correct!') } : { ok: false, msg: _('Pas encore : lisez là où (Δ’) coupe le rapporteur.', 'Not yet: read where (Δ’) crosses the protractor.') }, done: () => has('al'), async show() { fill('al', Math.round(S.al)); }
 };
-const base1 = j => ['ai' + PB[j], 'ar' + PB[j]], sum1 = j => base1(j).reduce((a, i) => a + val(i), 0), sum2 = j => val('bi' + j) + val('br' + j);
-const ready1 = j => base1(j).every(has), ready2 = j => has('bi' + j) && has('br' + j);
-const missing = () => ({ ok: null, msg: _('Il manque des mesures : faites d’abord P₂ et P₆ dans les deux positions du miroir.', 'Some measurements are missing: first do P₂ and P₆ in the two positions of the mirror.') });
-function devStage(j = S.bk) {
-  const a = mir(0), b = m2(), k = PB[j]; let s = base(0), p = P(k, a), q = P(k, b), i = inc(a, p); s += ln(A, q, RED, 2.6) + ln(q, add(A, unit(sub2(q, A)), 20), RED, 1.6, DASH) + ln(a.o, add(a.o, a.u, LM), INK, 3) + ln(b.o, add(b.o, b.u, LM), GREY, 3) + dot(X(A), 5, RED) + text(X([-.7, 10.3]), 'A', RED, 24);
-  s += ln(p, add(p, out(a, S.q[k] ?? i), 11), BLUE, 2.8) + ln(q, add(q, out(b, S.bq[j] ?? i + S.al), 11), '#e07b00', 2.8);
-  s += text(add(X(add(p, out(a, S.q[k] ?? i), 10)), [-26, 26]), _('avant', 'before'), BLUE, 20) + text(add(X(add(q, out(b, S.bq[j] ?? i + S.al), 9)), [0, -18]), _('après', 'after'), '#b86400', 20); return wrap(s, _('Le même rayon avant et après la rotation du miroir', 'The same ray before and after the rotation of the mirror'));
+const base1 = j => ['ai' + PB[j], 'ar' + PB[j]], sum1 = j => base1(j).reduce((a, i) => a + val(i), 0), sum2 = j => val('bi' + j) + val('br' + j), ready1 = j => base1(j).every(has), ready2 = j => has('bi' + j) && has('br' + j), dd = j => Math.abs(val('c1' + j) - val('c2' + j)), D2OK = () => ['c10', 'c11', 'c20', 'c21'].every(has);
+const missing = () => !ready1(0) || !ready1(1) ? _('Il manque des mesures : faites d’abord P₂ et P₆ avec le miroir en position 1.', 'Some measurements are missing: first do P₂ and P₆ with the mirror in position 1.') : _('Il manque des mesures : finissez d’abord l’étape « i et i’ ».', 'Some measurements are missing: finish the step “i and i’” first.');
+const allIn = () => [0, 1].every(j => ready1(j) && ready2(j));
+function devScene() {
+  const j = S.bk, a = mir(0), b = m2(), k = PB[j], p = P(k, a), q = P(k, b), i = inc(a, p), u = out(a, S.q[k] ?? i), v = out(b, S.bq[j] ?? i + S.al);
+  return { cam: { pts: [[-4.5, -3.4], [14.2, -3.4], [-4.5, 11.2], [14.2, 11.2]], el: 90 }, world: world(`v${j}`, s => { delta(s); delta2(s); s.dot(A, .13, RED).text([-.95, 10.2], 'A', RED, 1.1).line(A, add(A, unit(sub2(q, A)), 24), RED, .04, 1); }), over: o => o.beam([A, p, add(p, u, 11)], BLUE) + o.beam([A, q, add(q, v, 11)], ORA) + o.tag(add(p, u, 7), _('avant', 'before'), BLUE) + o.tag(add(q, v, 7), _('après', 'after'), '#b85f00') };
 }
-const ptsB = () => ({ n: 2, cur: S.bk, ok: () => false, pick: k => S.bk = k, label: k => _('Rayon ', 'Ray ') + 'AP<sub>' + (PB[k] + 1) + '</sub>' });
+const ptsB = ok => () => ({ n: 2, cur: S.bk, ok, pick: k => S.bk = k, label: k => _('Rayon ', 'Ray ') + 'AP<sub>' + (PB[k] + 1) + '</sub>' });
 const dev = {
   tab: () => 'D', h: () => _('Calculer les déviations', 'Calculate the deviations'), ref: () => _('TP 1, partie b, question 1', 'TP 1, part b, question 1'),
   li: () => [_('La déviation est l’angle dont le miroir fait tourner le rayon : <b>D = 180° − (i + i’)</b>.', 'The deviation is the angle by which the mirror turns the ray: <b>D = 180° − (i + i’)</b>.'), _('Calculez-la pour les deux rayons, dans les deux positions du miroir.', 'Calculate it for the two rays, in the two positions of the mirror.')],
-  stage: () => devStage(), pts: ptsB, see: () => ready1(S.bk) && ready2(S.bk) ? `i + i’ = ${num(sum1(S.bk), 1)}° ${_('avant', 'before')}, ${num(sum2(S.bk), 1)}° ${_('après la rotation', 'after the rotation')}.` : missing().msg,
-  form: () => `<table><thead><tr><th></th><th>${_('D, position 1', 'D, position 1')} (°)</th><th>${_('D’, position 2', 'D’, position 2')} (°)</th></tr></thead><tbody>${PB.map((k, j) => `<tr><th>AP<sub>${k + 1}</sub></th><td>${inp('c1' + j, 'D')}</td><td>${inp('c2' + j, 'D’')}</td></tr>`).join('')}</tbody></table>`,
-  check(id, v) { const j = +id[2]; if (!ready1(j) || !ready2(j)) return missing(); return Math.abs(v - (180 - (id[1] === '1' ? sum1(j) : sum2(j)))) <= .55 ? { ok: true, msg: _('Calcul juste.', 'Correct calculation.') } : { ok: false, msg: _('Refaites le calcul avec vos angles : 180° − (i + i’).', 'Calculate again with your angles: 180° − (i + i’).') }; },
-  done: () => ['c10', 'c11', 'c20', 'c21'].every(has), async show(my, ok) { for (const j of [0, 1]) { if (!ready1(j) || !ready2(j)) { say(missing().msg, false); return; } S.bk = j; fill('c1' + j, +(180 - sum1(j)).toFixed(1)); fill('c2' + j, +(180 - sum2(j)).toFixed(1)); await wait(700); if (!ok()) return; } }
+  task: () => allIn() ? _('La déviation D dit de combien le miroir fait tourner le rayon. Calculez-la avant et après la rotation.', 'The deviation D says how much the mirror turns the ray. Calculate it before and after the rotation.') : missing(), win: () => _('Les déviations ont changé quand le miroir a tourné. De combien ?', 'The deviations changed when the mirror turned. By how much?'),
+  scene: devScene, pts: ptsB(j => has('c1' + j) && has('c2' + j)),
+  form: () => { const j = S.bk; return allIn() ? `<div class="eq"><label for="in-c1${j}" style="color:${BLUE}">${_('Avant', 'Before')} : D</label> = 180 − (${S.v[base1(j)[0]]} + ${S.v[base1(j)[1]]}) = ${inp('c1' + j, 'D')}°</div><div class="eq"><label for="in-c2${j}" style="color:#b85f00">${_('Après', 'After')} : D’</label> = 180 − (${S.v['bi' + j]} + ${S.v['br' + j]}) = ${inp('c2' + j, 'D’')}°</div>${verify()}` : ''; },
+  check(id, v) { const j = +id[2]; return Math.abs(v - (180 - (id[1] === '1' ? sum1(j) : sum2(j)))) <= .55 ? { ok: true, msg: _('Juste !', 'Correct!') } : { ok: false, msg: _('Additionnez d’abord les deux angles, puis enlevez la somme de 180.', 'First add the two angles, then take the sum away from 180.') }; },
+  after() { if (!D2OK()) { S.bk = has('c10') && has('c20') ? 1 : 0; say(''); } }, done: D2OK, async show(my, ok) { if (!allIn()) return; const j = S.bk; fill('c1' + j, +(180 - sum1(j)).toFixed(1)); await wait(600); if (ok()) fill('c2' + j, +(180 - sum2(j)).toFixed(1)); await wait(700); if (ok()) this.after(); }
 };
-const dd = j => Math.abs(val('c1' + j) - val('c2' + j));
 const comp = {
   tab: () => 'ΔD', h: () => _('Comparer ΔD et α', 'Compare ΔD and α'), ref: () => _('TP 1, partie b, questions 2 et 3', 'TP 1, part b, questions 2 and 3'),
   li: () => [_('Calculez <b>ΔD</b>, la différence entre les deux déviations.', 'Calculate <b>ΔD</b>, the difference between the two deviations.'), _('Faites la moyenne des deux ΔD et divisez-la par α. Quelle relation trouvez-vous ?', 'Take the average of the two ΔD and divide it by α. Which relation do you find?')],
-  stage: () => devStage(), pts: ptsB, see: () => dev.done() ? '' : _('Calculez d’abord les quatre déviations.', 'First calculate the four deviations.'),
-  form: () => PB.map((k, j) => `<div class="eq"><span>ΔD (AP<sub>${k + 1}</sub>) =</span> ${inp('d' + j, 'ΔD')} °</div>`).join('') + `<div class="eq">${frac(_('moyenne de ΔD', 'average ΔD'), 'α')} = ${inp('kk', 'ΔD / α')}</div>`,
-  check(id, v) { if (!dev.done() || !has('al')) return { ok: null, msg: _('Calculez d’abord les quatre déviations.', 'First calculate the four deviations.') }; if (id === 'kk') { const t = (dd(0) + dd(1)) / 2 / val('al'); return Math.abs(v - t) < .06 ? { ok: true, msg: _('ΔD ≈ 2 α : le rayon réfléchi tourne deux fois plus que le miroir.', 'ΔD ≈ 2 α: the reflected ray turns twice as much as the mirror.') } : { ok: false, msg: _('Ajoutez les deux ΔD, divisez par 2, puis divisez par α.', 'Add the two ΔD, divide by 2, then divide by α.') }; } return Math.abs(v - dd(+id[1])) <= .25 ? { ok: true, msg: _('Calcul juste.', 'Correct calculation.') } : { ok: false, msg: _('Faites la différence entre les deux déviations du même rayon.', 'Take the difference between the two deviations of the same ray.') }; },
-  done: () => ['d0', 'd1', 'kk'].every(has), async show(my, ok) { if (!dev.done()) { say(_('Calculez d’abord les quatre déviations.', 'First calculate the four deviations.'), false); return; } fill('d0', +dd(0).toFixed(1)); await wait(500); fill('d1', +dd(1).toFixed(1)); await wait(500); if (ok()) fill('kk', ((dd(0) + dd(1)) / 2 / val('al')).toFixed(2)); }
+  task: () => !D2OK() || !has('al') ? _('Calculez d’abord les quatre déviations.', 'First calculate the four deviations.') : !has('d0') || !has('d1') ? _('De combien le rayon réfléchi a-t-il tourné ? Faites la différence entre D et D’.', 'How much has the reflected ray turned? Take the difference between D and D’.') : _('Comparez avec l’angle du miroir : divisez la moyenne de ΔD par α.', 'Compare with the mirror angle: divide the average ΔD by α.'),
+  win: () => _('ΔD ≈ 2 α : le rayon réfléchi tourne deux fois plus que le miroir.', 'ΔD ≈ 2 α: the reflected ray turns twice as much as the mirror.'), scene: devScene, pts: ptsB(j => has('d' + j)),
+  form: () => !D2OK() || !has('al') ? '' : [0, 1].map(j => `<div class="eq"><label for="in-d${j}">ΔD (AP<sub>${PB[j] + 1}</sub>)</label> = ${S.v['c1' + j]} − ${S.v['c2' + j]} = ${inp('d' + j, 'ΔD')}°</div>`).join('') + (has('d0') && has('d1') ? `<div class="eq"><label for="in-kk">ΔD / α</label> = (${S.v.d0} + ${S.v.d1}) ÷ 2 ÷ ${S.v.al} = ${inp('kk', 'ΔD / α')}</div>` : '') + verify(),
+  check(id, v) { if (id === 'kk') { const t = (dd(0) + dd(1)) / 2 / val('al'); return Math.abs(v - t) < .06 ? { ok: true, msg: '' } : { ok: false, msg: _('Tapez le calcul dans la calculatrice, avec les parenthèses.', 'Type the calculation in the calculator, with the brackets.') }; } return Math.abs(v - dd(+id[1])) <= .25 ? { ok: true, msg: _('Juste !', 'Correct!') } : { ok: false, msg: _('Refaites la soustraction.', 'Do the subtraction again.') }; },
+  done: () => ['d0', 'd1', 'kk'].every(has), async show() { if (!D2OK()) return; const k = ['d0', 'd1', 'kk'].find(x => !has(x)); fill(k, k === 'kk' ? ((dd(0) + dd(1)) / 2 / val('al')).toFixed(2) : +dd(+k[1]).toFixed(1)); }
 };
 
-const steps1 = [prep, { ...aim(6, () => [_('Une épingle rouge est piquée en A, une noire au point visé, contre le miroir.', 'A red pin is at A and a black one at the chosen point, against the mirror.'), _('Fermez un œil et regardez dans le miroir. Déplacez l’<b>œil</b> jusqu’à ce que l’image de A se cache derrière l’épingle noire.', 'Close one eye and look into the mirror. Move your <b>eye</b> until the image of A hides behind the black pin.'), _('Piquez les deux épingles bleues devant elles : elles marquent le rayon réfléchi.', 'Insert the two blue pins in front of them: they mark the reflected ray.')]), ref: () => _('TP 1, procédure, figure 2', 'TP 1, procedure, figure 2') },
-  read([0, 1, 2, 3, 4, 5], 'a', () => _('TP 1, tableau de mesures', 'TP 1, data table')), law, img];
 const p2 = () => _('TP 1, procédure, deuxième position', 'TP 1, procedure, second position');
-const steps2 = [turn, { ...aim(2, () => [_('Le miroir est posé sur (Δ’). L’épingle rouge reste en A.', 'The mirror stands on (Δ’). The red pin stays at A.'), _('Comme avant, déplacez l’<b>œil</b> jusqu’à ce que l’image de A se cache derrière l’épingle noire.', 'As before, move your <b>eye</b> until the image of A hides behind the black pin.'), _('Piquez les deux épingles bleues.', 'Insert the two blue pins.')]), ref: p2 }, read(PB, 'b', p2), dev, comp];
+const steps1 = [free, prep, aim(6, () => [_('Une épingle rouge est piquée en A, une noire au point visé, contre le miroir.', 'A red pin is at A and a black one at the chosen point, against the mirror.'), _('Fermez un œil et regardez dans le miroir. Déplacez l’<b>œil</b> jusqu’à ce que l’image de A se cache derrière l’épingle noire.', 'Close one eye and look into the mirror. Move your <b>eye</b> until the image of A hides behind the black pin.'), _('Piquez les deux épingles bleues devant elles : elles marquent le rayon réfléchi.', 'Insert the two blue pins in front of them: they mark the reflected ray.')], () => _('TP 1, procédure, figure 2', 'TP 1, procedure, figure 2')), read([0, 1, 2, 3, 4, 5], 'a', () => _('TP 1, tableau de mesures', 'TP 1, data table')), law, img];
+const steps2 = [turn, aim(2, () => [_('Le miroir est posé sur (Δ’). L’épingle rouge reste en A.', 'The mirror stands on (Δ’). The red pin stays at A.'), _('Comme avant, déplacez l’<b>œil</b> jusqu’à ce que l’image de A se cache derrière l’épingle noire.', 'As before, move your <b>eye</b> until the image of A hides behind the black pin.'), _('Piquez les deux épingles bleues.', 'Insert the two blue pins.')], p2), read(PB, 'b', p2), dev, comp];
 
 start({
-  key: 'tp-snv-1', ver: 1,
-  fresh: () => ({ px: [6, 11, 16, 21, 26, 30].map(a => 10 * tan(a + rnd(-1.2, 1.2))), al: Math.round(rnd(6, 9) * 2) / 2, pr: 0, k: 0, eye: 20, q: Array(6).fill(null), h: .75, mk: [3.5, -6.5], mkd: 0, bk: 0, bq: [null, null], qz: {} }),
+  key: 'tp-snv-1', ver: 2,
+  fresh: () => ({ d: { a: 38, m: 0, g: 58 - Math.round(rnd(0, 3)) * 24 + 1, hit: 0 }, px: [6, 11, 16, 21, 26, 30].map(a => 10 * tan(a + rnd(-1.2, 1.2))), al: Math.round(rnd(6, 9) * 2) / 2, pr: 0, k: 0, eye: 22, q: Array(6).fill(null), h: .75, mk: [4.5, -6], mkd: 0, bk: 0, bq: [null, null] }),
   exps: [{ name: () => _('Position 1', 'Position 1'), steps: steps1, why: () => [
       [_('Pourquoi viser dans le miroir', 'Why we look into the mirror'), _('La lumière part de A, frappe le miroir en P et repart vers votre œil.', 'Light leaves A, hits the mirror at P and goes on to your eye.'), _('Si l’image de A se cache derrière l’épingle P, le rayon réfléchi en P arrive droit dans votre œil. Les épingles bleues le marquent.', 'If the image of A hides behind the pin at P, the ray reflected at P goes straight into your eye. The blue pins mark it.')],
       [_('La première loi', 'The first law'), _('Le rayon rebondit comme une balle sur un mur : il repart aussi penché qu’il est arrivé.', 'The ray bounces like a ball on a wall: it leaves at the same angle as it arrived.'), _('C’est la loi de Snell-Descartes pour la réflexion : <b>i’ = i</b>.', 'This is Snell-Descartes’ law for reflection: <b>i’ = i</b>.')],
@@ -201,7 +206,7 @@ start({
       [_('Pourquoi 2 α', 'Why 2 α'), _('La somme i + i’ a augmenté de 2 α, donc la déviation a diminué d’autant.', 'The sum i + i’ has increased by 2 α, so the deviation has decreased by the same amount.'), _('Le rayon réfléchi tourne deux fois plus que le miroir : <b>ΔD = 2 α</b>.', 'The reflected ray turns twice as much as the mirror: <b>ΔD = 2 α</b>.')]] }],
   text: () => ({ title: _('TP 1 : Réflexion', 'TP 1: Reflection'),
     words: [[_('Miroir plan', 'Plane mirror'), _('Une surface lisse et plate qui renvoie presque toute la lumière.', 'A smooth, flat surface that sends back almost all the light.')], [_('Normale', 'Normal'), _('La perpendiculaire au miroir. Tous les angles se mesurent à partir d’elle.', 'The perpendicular to the mirror. All angles are measured from it.')], [_('Angle i', 'Angle i'), _('L’angle d’incidence : entre le rayon qui arrive et la normale.', 'The angle of incidence: between the incoming ray and the normal.')], [_('Angle i’', 'Angle i’'), _('L’angle de réflexion : entre le rayon renvoyé et la normale.', 'The angle of reflection: between the ray sent back and the normal.')], [_('Image virtuelle', 'Virtual image'), _('Un point d’où la lumière semble venir, sans jamais y passer.', 'A point from which light seems to come, without ever passing through it.')]],
-    real: _('La position de l’image dans le miroir est calculée avec la loi de la réflexion : elle bouge comme dans un vrai miroir quand l’œil se déplace. Simplifié : les épingles sont parfaitement verticales, les couleurs sont schématiques et le miroir renvoie la lumière par sa face avant. Un miroir argenté au dos ajoute un petit décalage dû à l’épaisseur du verre. Les points changent à chaque « Recommencer » : ces résultats ne remplacent pas vos mesures au laboratoire.', 'The position of the image in the mirror is calculated with the law of reflection: it moves as in a real mirror when your eye moves. Simplified: the pins are perfectly vertical, the colours are schematic and the mirror reflects light from its front face. A mirror silvered on the back adds a small shift caused by the thickness of the glass. The points change with each “Start again”: these results do not replace your measurements in the laboratory.'),
+    real: _('Le reflet dans le miroir est calculé rayon par rayon avec la loi de la réflexion : il bouge comme dans un vrai miroir quand l’œil se déplace. Simplifié : les épingles sont parfaitement verticales et le miroir renvoie la lumière par sa face avant. Un miroir argenté au dos ajoute un petit décalage dû à l’épaisseur du verre. Les points changent à chaque « Recommencer » : ces résultats ne remplacent pas vos mesures.', 'The reflection in the mirror is calculated ray by ray with the law of reflection: it moves as in a real mirror when your eye moves. Simplified: the pins are perfectly vertical and the mirror reflects light from its front face. A mirror silvered on the back adds a small shift caused by the thickness of the glass. The points change with each “Start again”: these results do not replace your measurements.'),
     src: _('Méthode, tableau et questions : texte du TP 1, « Property of a mirror and verification of Snell-Descartes’ 1st law ». Loi de la réflexion : OpenStax, <i>University Physics</i>, vol. 3, chapitre 1.', 'Method, table and questions: TP 1 text, “Property of a mirror and verification of Snell-Descartes’ 1st law”. Law of reflection: OpenStax, <i>University Physics</i>, vol. 3, chapter 1.') }),
   book() {
     const J = [0, 1, 2, 3, 4, 5].filter(j => has('ai' + j) && has('ar' + j)); let l = '', r = '';

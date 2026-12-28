@@ -23,6 +23,7 @@ Site d’entraînement préparé par un enseignant de TP. Ce n’est pas un site
 - `js/cours.js` : les blocs du cours (paragraphes, équations numérotées, figures, exercices)
 - `js/cours1.js` à `js/cours4.js` : le cours de chaque TP
 - `img/logo-usthb.png` : logo affiché dans l’en-tête
+- `img/filigrane-fr.svg`, `img/filigrane-en.svg` : filigrane « USTHB, Faculté de Physique » derrière les pages et à l’impression ; il se règle au début de `css/style.css` (`--fili`, `--fac`)
 
 Aucune installation : ce sont des fichiers statiques. Sans WebGL, les pages affichent une vue simple de dessus.
 

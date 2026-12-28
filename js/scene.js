@@ -5,7 +5,7 @@ const SCENE = (() => {
   const FRAG = `#version 300 es
 precision highp float; precision highp int;
 out vec4 col;
-uniform vec2 res, off; uniform float foc, hz; uniform int ns;
+uniform vec2 res, off; uniform float foc, hz; uniform vec4 mt; uniform int ns;
 uniform vec3 cp, cr, cu, cf;
 uniform sampler2D pap; uniform vec4 pr;
 uniform vec4 pin[8]; uniform int np;
@@ -40,7 +40,7 @@ vec3 ground(vec3 p, vec3 d, float dist) {
   if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec2 h = normalize(d.xy + 1e-5); c = textureGrad(pap, uv, h * sz * px / zz, vec2(-h.y, h.x) * sz * px).rgb; }
   else {
     float e = max(max(pr.x - p.x, p.x - pr.y), max(pr.z - p.y, p.y - pr.w)); c = vec3(.13, .27, .46); float w = px / zz; vec2 g = abs(fract(p.xy / 5. + .5) - .5) * 5.; float l = 1. - smoothstep(.02, .05 + w, min(g.x, g.y)); c = mix(c, vec3(.34, .50, .70), l * .55 / (1. + w * 5.));
-    vec2 o = abs(p.xy) - vec2(26., 21.); if (max(o.x, o.y) > 0.) c = vec3(.80, .74, .66); c *= 1. - .35 * exp(-max(0., e) * 3.) * step(0., e);
+    vec2 o = max(mt.xz - p.xy, p.xy - mt.yw); float m = max(o.x, o.y); if (m > 0.) c = vec3(.80, .74, .66) * (1. - .3 * exp(-5. * m)); c *= 1. - .35 * exp(-max(0., e) * 3.) * step(0., e);
   }
   c *= shade(p); return mix(c, vec3(.82, .85, .89), smoothstep(45. + hz, 110. + 2. * hz, dist));
 }
@@ -86,7 +86,7 @@ void main() {
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); gl.useProgram(p);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      for (const k of ['res', 'off', 'foc', 'hz', 'ns', 'cp', 'cr', 'cu', 'cf', 'pap', 'pr', 'pin', 'np', 'bp', 'br', 'bh', 'bt', 'gn', 'mf']) U[k] = gl.getUniformLocation(p, k);
+      for (const k of ['res', 'off', 'foc', 'hz', 'mt', 'ns', 'cp', 'cr', 'cu', 'cf', 'pap', 'pr', 'pin', 'np', 'bp', 'br', 'bh', 'bt', 'gn', 'mf']) U[k] = gl.getUniformLocation(p, k);
       tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       cv.addEventListener('webglcontextlost', () => { state = -1; }); state = 1;
@@ -105,7 +105,7 @@ void main() {
   /* Outils pour écrire sur la feuille, en cm et en degrés */
   function pen(g) {
     const P = {
-      line(a, b, c = INK, w = .07, dash, f = 1) { if (f <= 0) return P; g.save(); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.setLineDash(dash ? [.32, .26] : []); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); g.stroke(); g.restore(); return P; },
+      line(a, b, c = INK, w = .07, dash, f = 1, cap = 'round') { if (f <= 0) return P; g.save(); g.strokeStyle = c; g.lineWidth = w; g.lineCap = cap; g.setLineDash(dash ? [.32, .26] : []); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); g.stroke(); g.restore(); return P; },
       dot(p, r = .11, c = INK) { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); return P; },
       circle(o, r, c = GREY, w = .05, f = 1) { if (f <= 0) return P; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(o[0], o[1], r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f); g.stroke(); return P; },
       arc(o, r, a, b, c = INK, w = .07) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(o[0], o[1], r, a * RAD, b * RAD, b < a); g.stroke(); return P; },
@@ -118,11 +118,11 @@ void main() {
       }
     }; return P;
   }
-  const u3 = (k, v) => gl.uniform3f(U[k], ...v);
+  const u3 = (k, v) => gl.uniform3f(U[k], ...v), MAT = [-26, 26, -21, 21]; // le tapis : x et y extrêmes ; tout autour, la table
   /* Dessine le monde w dans le canvas 2D cible, W x H pixels ; ns = finesse des bords (1 à 3) */
   function render(target, W, H, cam, w, ns = 1) {
     if (!init()) return false; W = Math.max(2, Math.round(W)); H = Math.max(2, Math.round(H)); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } paper(w.paper);
-    gl.viewport(0, 0, W, H); gl.uniform2f(U.res, W, H); gl.uniform2f(U.off, 0, cam.oy * H); gl.uniform1f(U.foc, cam.foc * W); gl.uniform1f(U.hz, cam.hz || 0); gl.uniform1i(U.ns, ns); u3('cp', cam.p); u3('cr', cam.r); u3('cu', cam.u); u3('cf', cam.f);
+    gl.viewport(0, 0, W, H); gl.uniform2f(U.res, W, H); gl.uniform2f(U.off, 0, cam.oy * H); gl.uniform1f(U.foc, cam.foc * W); gl.uniform1f(U.hz, cam.hz || 0); gl.uniform4f(U.mt, ...(w.mat || MAT)); gl.uniform1i(U.ns, ns); u3('cp', cam.p); u3('cr', cam.r); u3('cu', cam.u); u3('cf', cam.f);
     const [x0, x1, y0, y1] = w.paper.rect; gl.uniform4f(U.pr, x0, x1, y0, y1); const q = new Float32Array(32); w.pins.slice(0, 8).forEach((p, i) => q.set([p[0], p[1], p[2], p[2] === 1 ? .1 : .21], i * 4)); gl.uniform4fv(U.pin, q); gl.uniform1i(U.np, Math.min(8, w.pins.length));
     const b = w.body, pl = new Float32Array(12); for (let i = 0; i < 4; i++) pl.set(b && b.planes[i] || [0, 0, 1], i * 3); gl.uniform3fv(U.bp, pl); gl.uniform1f(U.br, b?.R || 0); gl.uniform1f(U.bh, b?.H || 1); gl.uniform1i(U.bt, b ? b.type : 0); u3('gn', b?.n || [1, 1, 1]); gl.uniform4f(U.mf, ...(b?.front || [0, 0]), 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); if (target.width !== W || target.height !== H) { target.width = W; target.height = H; } target.getContext('2d').drawImage(cv, 0, 0); return true;
@@ -131,7 +131,7 @@ void main() {
   const PCOL = ['#b3261e', '#1b2a41', '#1f6fc4', '#1c7a3e'];
   function flat(target, W, H, cam, w) {
     W = Math.round(W); H = Math.round(H); if (gl == null || state < 0) paper2d(w.paper); if (target.width !== W || target.height !== H) { target.width = W; target.height = H; } const g = target.getContext('2d'), P = p => project(cam, W, H, p), [x0, x1, y0, y1] = w.paper.rect, a = P([x0, y0]), b = P([x1, y1]);
-    g.fillStyle = '#234775'; g.fillRect(0, 0, W, H); g.drawImage(sheet, a[0], a[1], b[0] - a[0], b[1] - a[1]); if (w.body?.outline) { g.beginPath(); w.body.outline.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(p))); g.closePath(); g.fillStyle = 'rgba(150,195,220,.55)'; g.fill(); g.strokeStyle = INK; g.lineWidth = W / 300; g.stroke(); }
+    const M = w.mat || MAT, m0 = P([M[0], M[2]]), m1 = P([M[1], M[3]]); g.fillStyle = '#ccbda8'; g.fillRect(0, 0, W, H); g.fillStyle = '#234775'; g.fillRect(m0[0], m0[1], m1[0] - m0[0], m1[1] - m0[1]); g.drawImage(sheet, a[0], a[1], b[0] - a[0], b[1] - a[1]); if (w.body?.outline) { g.beginPath(); w.body.outline.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(p))); g.closePath(); g.fillStyle = 'rgba(150,195,220,.55)'; g.fill(); g.strokeStyle = INK; g.lineWidth = W / 300; g.stroke(); }
     for (const p of w.pins) { const q = P(p); g.fillStyle = PCOL[p[2]]; g.beginPath(); g.arc(q[0], q[1], W / 85, 0, 7); g.fill(); } return true;
   }
   /* ---------- Caméras ---------- */

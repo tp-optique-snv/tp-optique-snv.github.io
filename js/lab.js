@@ -54,19 +54,19 @@ function plotStep(o) {
   /* autour de la croix, à la loupe : chaque millimètre se voit */
   const loupe = () => { const g = G(), [a, b] = at(), u = 104, W = 480, H = 212, X = c => W / 2 + (c - a) * u, Y = c => H / 2 - (c - b) * u; let s = `<rect width="${W}" height="${H}" fill="#fff"/>`, t = ''; for (let m = Math.max(0, Math.ceil((a - 2.4) * 10)); m <= Math.min(g.x.n * 10, (a + 2.4) * 10); m++) { s += line([X(m / 10), 0], [X(m / 10), H], m % 10 ? '#f3cdb4' : '#d98a5a', m % 10 ? m % 5 ? 1 : 2 : 3.4); if (m % 10 === 0) t += text([X(m / 10), H - 9], grad(g.x.from + m / 10 * g.x.per, g.x.d || 0), INK, 20); } for (let m = Math.max(0, Math.ceil((b - 1.1) * 10)); m <= Math.min(g.y.n * 10, (b + 1.1) * 10); m++) { s += line([0, Y(m / 10)], [W, Y(m / 10)], m % 10 ? '#f3cdb4' : '#d98a5a', m % 10 ? m % 5 ? 1 : 2 : 3.4); if (m % 10 === 0) t += text([8, Y(m / 10) + 7], grad(g.y.from + m / 10 * g.y.per, g.y.d || 0), INK, 20, 'text-anchor="start"'); }
     D().forEach((d, k) => { if (placed(k)) { const q = good(k), p = [X(q[0]), Y(q[1])]; if (p[0] > -20 && p[0] < W + 20 && p[1] > -20 && p[1] < H + 20) s += plus(p, RED, 15); } }); return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${_('Le papier millimétré à la loupe', 'The graph paper, magnified')}">${s}${t}<path d="M${W / 2} 0V${H}M0 ${H / 2}H${W}" stroke="#e07b00" stroke-width="2" ${DASH}/><path d="M${W / 2 - 17} ${H / 2}h34M${W / 2} ${H / 2 - 17}v34" stroke="#e07b00" stroke-width="4.4"/></svg>`; };
-  const ready = () => !!o.data() && !all() && !(o.wait && o.wait()), st = {
+  const cm = o.comment, ready = () => !!o.data() && !all() && !(o.wait && o.wait()), st = {
     live: true, plot: true,
-    task: () => !o.data() ? o.need() : o.wait && o.wait() ? o.wait() : (d => _(`Placez le point ${d[0]} : ${d[3]} en abscisse, ${d[4]} en ordonnée.`, `Place the point ${d[0]}: ${d[3]} on the horizontal axis, ${d[4]} on the vertical axis.`))(D()[cur()]),
+    task: () => !o.data() ? o.need() : o.wait && o.wait() ? o.wait() : cm && all() ? cm.task() : (d => _(`Placez le point ${d[0]} : ${d[3]} en abscisse, ${d[4]} en ordonnée.`, `Place the point ${d[0]}: ${d[3]} on the horizontal axis, ${d[4]} on the vertical axis.`))(D()[cur()]),
     svg: () => { const g = G(), fin = all(); return graph({ label: o.label, x: g.x, y: g.y, body: (x, y, W, H) => { let s = o.more ? o.more(x, y, fin) : ''; D().forEach((d, k) => { if (placed(k)) s += plus([x(d[1]), y(d[2])]); }); if (!ready()) return s; const [a, b] = at(), p = [80 + 40 * a, H - 80 - 40 * b]; return s + `<path d="M${r1(p[0])} ${H - 80}V${r1(p[1])}H80" fill="none" stroke="#e07b00" stroke-width="1.8" ${DASH}/>` + plus(p, '#e07b00', 10) + handle(p, 'pt', 27); } }).svg; },
     views: () => ready() ? [{ cap: _('Autour de la croix, à la loupe', 'Around the cross, magnified'), svg: loupe() }] : [],
     ctl: () => ready() ? [{ id: 'gx', label: _('Croix : gauche, droite', 'Cross: left, right'), min: 0, max: G().x.n, step: .05, fine: .1, get: () => at()[0], set: v => { pl().at = [v, at()[1]]; } }, { id: 'gy', label: _('Croix : bas, haut', 'Cross: down, up'), min: 0, max: G().y.n, step: .05, fine: .1, get: () => at()[1], set: v => { pl().at = [at()[0], v]; } }] : [],
     drag(_n, q) { const g = G(); pl().at = [clamp((q[0] - 80) / 40, 0, g.x.n), clamp((120 + g.y.n * 40 - 80 - q[1]) / 40, 0, g.y.n)]; },
     pts: () => ({ n: D().length, cur: cur(), hide: !ready(), ok: placed, pick: k => { pl().k = k; }, label: k => D()[k][0] }),
     acts: () => !ready() ? [] : [{ id: 'mark', main: true, label: _('Marquer le point', 'Mark the point'), run: mark }, ...(pl().n > 1 ? [{ id: 'rest', label: _('Placer les autres points', 'Place the other points'), run: () => { D().forEach((_d, k) => { if (!placed(k)) pl().ok[k] = key(D()[k]); }); } }] : [])],
-    form: () => '', check: () => ({ ok: null, msg: '' }), done: () => all() && !(o.wait && o.wait()),
-    async show(my, ok) { if (!o.data()) return; if (o.wait && o.wait()) return o.showWait(my, ok); if (placed(cur())) next(); refresh(); const [x, y] = good(cur()); await glide('gx', x, my, 700); await glide('gy', y, my, 700); await wait(250); if (ok()) mark(); }
+    form: () => cm && all() ? quiz(cm.id, cm.q(), cm.opts(), cm.good, cm.note()) : '', check: () => ({ ok: null, msg: '' }), done: () => all() && !(o.wait && o.wait()) && (!cm || S.qz[cm.id] === cm.good),
+    async show(my, ok) { if (!o.data()) return; if (o.wait && o.wait()) return o.showWait(my, ok); if (cm && all()) { S.qz[cm.id] = cm.good; return; } if (placed(cur())) next(); refresh(); const [x, y] = good(cur()); await glide('gx', x, my, 700); await glide('gy', y, my, 700); await wait(250); if (ok()) mark(); }
   };
-  const out = { ...st, ...o }; for (const k of ['X', 'Y', 'data', 'need', 'more', 'wait', 'showWait', 'id', 'label', 'u']) delete out[k]; out.placed = all; return out;
+  const out = { ...st, ...o }; for (const k of ['X', 'Y', 'data', 'need', 'more', 'wait', 'showWait', 'id', 'label', 'u', 'comment']) delete out[k]; out.placed = all; return out;
 }
 
 function say(m = '', ok = null) { const f = $('.fb'); f.innerHTML = m; f.className = 'fb' + (ok === true ? ' y' : ok === false ? ' n' : ''); }
@@ -128,7 +128,7 @@ function acts() {
   const s = step(), n = LAB.exps[S.x].steps.length, i = S.st[S.x], d = s.done(), m = !d && LAB.miss ? LAB.miss() : null, a = s.acts ? s.acts() : [];
   $('.panel .acts').innerHTML = m ? `<button class="btn main" data-do="miss">${_('Aller à « ' + nameOf(...m) + ' »', 'Go to “' + nameOf(...m) + '”')}</button>` : a.map(b => `<button class="btn ${b.main ? 'main' : ''}" data-act="${b.id}">${b.label}</button>`).join('') + (d && i < n - 1 ? `<button class="btn main" data-do="next">${_('Étape suivante', 'Next step')}</button>` : d && S.x < LAB.exps.length - 1 ? `<button class="btn main" data-do="nextx">${LAB.exps[S.x + 1].name()}</button>` : '') + (s.show && !d ? `<button class="btn help" data-do="show">${_('Me montrer', 'Show me')}</button>` : '');
   const tog = (id, on, t) => `<button data-do="${id}" aria-pressed="${!!on}">${t}</button>`;
-  if (!LAB.controls) $('.opts').innerHTML = (s.scene && s.scene().cam.el !== 90 && SCENE.ok ? tog('flat', S.flat, _('Vue de dessus', 'Top view')) + (S.az || S.tilt ? `<button data-do="front">${_('Remettre la vue', 'Reset the view')}</button>` : '') : '') + (s.light ? tog('light', S.light, _('Montrer la lumière', 'Show the light')) : '') + (s.opts ? s.opts() : '');
+  if (!LAB.controls) $('.opts').innerHTML = (s.scene && s.scene().cam.el !== 90 && SCENE.ok ? tog('flat', S.flat, _('Vue de dessus', 'Top view')) + (S.az || S.tilt ? `<button data-do="front">${_('Remettre la vue', 'Reset the view')}</button>` : '') : '') + (s.light ? tog('light', S.light, _('Montrer le rayon', 'Show the ray')) : '') + (s.opts ? s.opts() : '');
 }
 function form() {
   const s = step(), old = document.activeElement?.dataset?.in, sel = old && [document.activeElement.selectionStart, document.activeElement.selectionEnd]; points();
@@ -221,8 +221,8 @@ function overlay(cam, W, H, Pf) {
   const o = {
     P, k,
     line: (a, b, c = RED, w = 3, x = '') => line(P(a), P(b), c, w * k, x),
-    /* rayon lumineux : halo, trait, grains de lumière qui avancent */
-    beam: (pts, c = '#e8411f', w = 3.2, z = .15) => { const d = 'M' + pts.map(p => { const q = P(p, z); return r1(q[0]) + ' ' + r1(q[1]); }).join('L'); return `<path d="${d}" fill="none" stroke="${c}" stroke-opacity=".28" stroke-width="${3.2 * w * k}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w * k}" stroke-linejoin="round" stroke-linecap="round"/><path class="flow" d="${d}" fill="none" stroke="#fff" stroke-width="${w * .62 * k}" stroke-dasharray="3 24" stroke-linecap="round"/>`; },
+    /* rayon tracé au crayon : un trait et une flèche par segment */
+    ray: (pts, c = RED, w = 3, z = .04) => pts.slice(1).map((b, j) => { const a = P(pts[j], z), q = P(b, z), u = unit(sub2(q, a)), m = add(a, sub2(q, a), .56), h = 9 * k, e = h * .7; return line(a, q, '#fff', (w + 2.6) * k, 'stroke-opacity=".6" stroke-linecap="round"') + line(a, q, c, w * k, 'stroke-linecap="round"') + `<path d="M${r1(m[0] + u[0] * h)} ${r1(m[1] + u[1] * h)}L${r1(m[0] - u[0] * h - u[1] * e)} ${r1(m[1] - u[1] * h + u[0] * e)}L${r1(m[0] - u[0] * h + u[1] * e)} ${r1(m[1] - u[1] * h - u[0] * e)}Z" fill="${c}"/>`; }).join(''),
     arc: (c, r, a, b, s, w = 3) => { let d = ''; const n = 24; for (let i = 0; i <= n; i++) { const g = a + (b - a) * i / n, q = P([c[0] + r * cos(g), c[1] + r * sin(g)]); d += (i ? 'L' : 'M') + r1(q[0]) + ' ' + r1(q[1]); } return `<path d="${d}" fill="none" stroke="#fff" stroke-width="${(w + 3) * k}" stroke-opacity=".8"/><path d="${d}" fill="none" stroke="${s}" stroke-width="${w * k}"/>`; },
     text: (p, s, c = INK, h = 22, z = 0) => { const q = Array.isArray(p) ? P(p, z) : p; return text([q[0], q[1] + h * k * .34], s, c, h * k); },
     /* étiquette remplie, toujours lisible */
@@ -309,6 +309,13 @@ async function glide(id, to, my, T = 1100) {
   while (my === anim) { const k = clamp((performance.now() - t0) / T, 0, 1), q = k * k * (3 - 2 * k); ctl(id).set(a + (to - a) * q); sync(); draw(); words(); if (k === 1) break; await new Promise(r => setTimeout(r, 16)); }
 }
 async function show() { stopShow(); const my = anim; document.activeElement?.matches('input[data-in]') && document.activeElement.blur(); say(''); await step().show(my, () => my === anim); if (my === anim) refresh(); }
+/* Gestes sur la feuille : S[key] compte ceux qui sont faits, un bouton par geste de l'énoncé */
+let grow = 1; // fraction du trait en cours
+async function gesture(key, anime, pas = .06) { const my = anim; S[key]++; if (anime && !calm.matches) for (grow = 0; grow < 1 && my === anim; grow = Math.min(1, grow + pas)) { draw(); await new Promise(r => setTimeout(r, 32)); } grow = 1; if (step().done()) S.seen['tout-' + key] = 1; refresh(); }
+const doing = key => S[key] - (grow < 1 ? 1 : 0); // le geste montré : celui qui se dessine, sinon le suivant
+/* feuille déjà préparée une fois : on peut refaire tous les gestes d'un coup */
+const again = (key, run) => S.seen['tout-' + key] ? [{ id: 'tout', label: _('Tout préparer d’un coup', 'Prepare everything at once'), run }] : [];
+const AWAY = { key: 'vide', rect: [90, 90.01, 90, 90.01], draw() { } }; // pas encore de feuille
 function fill(id, v) { check(id, lang === 'fr' ? String(v).replace('.', ',') : String(v)); const t = [$('.fb').innerHTML, $('.fb').className]; refresh(); $('.fb').innerHTML = t[0]; $('.fb').className = t[1]; }
 
 /* ---------- Calculatrice en degrés ---------- */

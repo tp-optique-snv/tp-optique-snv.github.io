@@ -34,7 +34,10 @@ const COUR = (() => {
   const D = {
     /* rayon avec une flèche au milieu */
     ray(a, b, c, w = 3, at = .55, x = '') { const u = unit(sub2(b, a)), m = add(a, sub2(b, a), at), k = 9; return line(a, b, c, w, x) + `<path d="M${r1(m[0] + u[0] * k)} ${r1(m[1] + u[1] * k)}L${r1(m[0] - u[0] * k - u[1] * k * .75)} ${r1(m[1] - u[1] * k + u[0] * k * .75)}L${r1(m[0] - u[0] * k + u[1] * k * .75)} ${r1(m[1] - u[1] * k - u[0] * k * .75)}Z" fill="${c}"/>`; },
-    torch(p, to, k = 1) { return `<g transform="translate(${r1(p[0])} ${r1(p[1])}) rotate(${r1(atan2(to[1] - p[1], to[0] - p[0]))}) scale(${k})"><rect x="-30" y="-12" width="40" height="24" rx="4" fill="${INK}" stroke="#fff" stroke-width="2"/><path d="M10-15L22-18V18L10 15Z" fill="#dfe6ee" stroke="${INK}" stroke-width="2"/><ellipse cx="22" cy="0" rx="4" ry="17" fill="#ffd36b"/><rect x="-22" y="-4" width="12" height="8" rx="2" fill="#e8411f"/></g>`; },
+    /* épingle vue de dessus : la tête et son ombre ; at = place du nom */
+    pin: (p, c, name = '', at = [-42, 8]) => line(p, add(p, [13, 12]), INK, 5, 'stroke-opacity=".2"') + dot(p, 9, c, 'stroke="#fff" stroke-width="2.4"') + dot(add(p, [-2.6, -2.8]), 2.3, '#fff', 'fill-opacity=".8"') + (name ? text(add(p, at), name, c, 24) : ''),
+    /* collimateur du goniomètre : la lumière des TP 3 et 4 en sort */
+    tube: (p, to) => `<g transform="translate(${r1(p[0])} ${r1(p[1])}) rotate(${r1(atan2(to[1] - p[1], to[0] - p[0]))})"><rect x="-34" y="-11" width="48" height="22" rx="2" fill="${INK}" stroke="#fff" stroke-width="2"/><rect x="12" y="-15" width="10" height="30" rx="2" fill="#dfe6ee" stroke="${INK}" stroke-width="2"/><path d="M-34 -3V3" stroke="#ffd36b" stroke-width="4"/></g>`,
     /* miroir vu de dessus : p = milieu, u = direction, b = côté du dos */
     mirror(p, u, b, len, c = INK) { let s = '', q = add(p, u, -len / 2); for (let k = 6; k < len; k += 14) { const a = add(q, u, k); s += `M${r1(a[0])} ${r1(a[1])}l${r1(b[0] * 13 + u[0] * 7)} ${r1(b[1] * 13 + u[1] * 7)}`; } return `<path d="${s}" stroke="${c}" stroke-width="1.6" opacity=".7"/>` + line(q, add(q, u, len), c, 5); },
     /* angle : arc coloré et son nom, entre deux directions en degrés de l'écran */
@@ -90,11 +93,12 @@ const COUR = (() => {
 
 /* ---------- Figure commune aux TP 2 et 3 : le prisme et sa courbe D(i) ---------- */
 {
-const { hot, ray, torch, ang } = COUR, V = '#8a3fc0', G = '#1c7a3e', pol = (o, r, a) => [o[0] + r * cos(a), o[1] + r * sin(a)];
+const { hot, ray, pin, tube, ang } = COUR, V = '#8a3fc0', G = '#1c7a3e', pol = (o, r, a) => [o[0] + r * cos(a), o[1] + r * sin(a)];
 /* angles dans le prisme : r à l'entrée, r' à la sortie, i' dans l'air (null : la lumière ne sort pas) */
 const depth = A => clamp(64 / sin(A / 2), 108, 184); // le rayon entre plus bas dans un prisme étroit
 const path = (i, A, n) => { const r = asin(sin(i) / n), q = A - r, x = n * sin(q); return { r, q, j: Math.abs(x) < 1 ? asin(x) : null }; }, dMin = (A, n) => 2 * asin(n * sin(A / 2)) - A;
-const fig = start => ({
+/* pins : au TP 2, le rayon est marqué par deux épingles, en P et en I, et l'œil les voit alignées à travers le prisme */
+const fig = (start, pins) => ({
   W: 560, H: 540, alt: () => _('Un rayon traverse un prisme ; courbe de la déviation D en fonction de i', 'A ray crosses a prism; graph of the deviation D against i'), s: start,
   svg(s) {
     const h = s.A / 2, L = 250, P = [280, 26], t1 = [-sin(h), cos(h)], n1 = [-cos(h), -sin(h)], t2 = [sin(h), cos(h)], n2 = [cos(h), -sin(h)], q = depth(s.A), I = add(P, t1, q), k = path(s.i, s.A, s.n), S0 = add(add(I, n1, 150 * cos(s.i)), t1, 150 * sin(s.i)), O = add(P, t2, q * cos(k.r) / cos(k.q)), inn = unit(sub2(I, S0)), dg = v => atan2(v[1], v[0]);
@@ -105,16 +109,16 @@ const fig = start => ({
     const m = dMin(s.A, s.n), X = a => 64 + (a - 20) * 6.6, y0 = m - 4, Y = d => 512 - (d - y0) * 5.2; o += `<rect x="0" y="336" width="560" height="204" fill="#fff" fill-opacity=".72"/>` + line([64, 512], [540, 512], INK, 2.2) + line([64, 512], [64, 352], INK, 2.2) + text([76, 364], 'D', '#c26400', 23, 'text-anchor="start"') + text([536, 502], 'i', RED, 23, 'text-anchor="end"'); let d = ''; for (let a = 20; a <= 90; a += .5) { const c = path(a, s.A, s.n); if (c.j == null) continue; const y = Y(a + c.j - s.A); if (y > 356) d += (d ? 'L' : 'M') + r1(X(a)) + ' ' + r1(y); }
     const im = (s.A + m) / 2; o += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3"/>` + line([64, Y(m)], [X(im), Y(m)], G, 1.8, DASH) + text([58, Y(m) + 6], sb('D', 'm'), G, 20, 'text-anchor="end"'); for (const a of [30, 45, 60, 75, 90]) o += line([X(a), 512], [X(a), 518], INK, 2) + text([X(a), 534], a + '°', INK, 16);
     if (k.j != null) { const D = s.i + k.j - s.A, p = [X(Math.max(20, s.i)), clamp(Y(D), 350, 512)]; o += line(p, [p[0], 512], '#e07b00', 1.8, DASH) + dot(p, 7, '#e07b00') + hot(p, 'c', 20); }
-    return o + torch(S0, I) + hot(S0, 'i', 34);
+    return o + (pins ? pin(I, INK, 'I', [16, -12]) + pin(S0, RED, 'P') + (k.j != null ? eyeTop(add(O, add([n2[0] * cos(k.j), n2[1] * cos(k.j)], t2, sin(k.j)), 188), dg([-n2[0] * cos(k.j) - t2[0] * sin(k.j), -n2[1] * cos(k.j) - t2[1] * sin(k.j)])) : '') : tube(S0, I)) + hot(S0, 'i', pins ? 26 : 34);
   },
   drag(s, n, q) { if (n === 'c') s.i = clamp(20 + (q[0] - 64) / 6.6, 5, 89); else { const h = s.A / 2, I = add([280, 26], [-sin(h), cos(h)], depth(s.A)), v = sub2(q, I); s.i = clamp(atan2(dotp(v, [-sin(h), cos(h)]), dotp(v, [-cos(h), -sin(h)])), 5, 89); } this.snap(s); },
   snap(s) { const a = (s.A + dMin(s.A, s.n)) / 2; if (Math.abs(s.i - a) < .7) s.i = a; },
   ctl(s) { return [{ id: 'i', label: _('Angle $i$', 'Angle $i$'), min: 5, max: 89, step: .5, d: 1, v: s.i, set: v => { s.i = v; this.snap(s); } }, { id: 'A', label: _('Prisme $A$', 'Prism $A$'), min: 30, max: 66, v: s.A, set: v => { s.A = v; } }, { id: 'n', label: _('Indice $n$', 'Index $n$'), min: 1.3, max: 1.75, step: .01, d: 2, u: '', v: s.n, set: v => { s.n = v; } }]; },
   tog: () => [['m', _('Aller au minimum', 'Go to the minimum'), 0]], set(s) { s.i = (s.A + dMin(s.A, s.n)) / 2; },
   live: s => { const k = path(s.i, s.A, s.n); return k.j == null ? [`n \\sin r' = ${tn(s.n, 2)} \\times ${tn(sin(k.q), 3)} = ${tn(s.n * sin(k.q), 2)} > 1`] : [`\\kg{r} + \\kg{r'} = ${tn(k.r, 1)}^\\circ + ${tn(s.A - +k.r.toFixed(1), 1)}^\\circ = ${tn(s.A)}^\\circ = \\kv{A}`, `\\ko{D} ¦= \\kr{i} + \\kb{i'} - \\kv{A} ¦= ${tn(s.i, 1)}^\\circ + ${tn(k.j, 1)}^\\circ - ${tn(s.A)}^\\circ = ${tn(+s.i.toFixed(1) + +k.j.toFixed(1) - s.A, 1)}^\\circ`]; },
-  say: s => { const k = path(s.i, s.A, s.n), m = dMin(s.A, s.n); return k.j == null ? _('La lumière ne sort pas par cette face. Augmentez $i$.', 'The light does not leave by this face. Increase $i$.') : Math.abs(s.i + k.j - s.A - m) < .012 ? _('<b>Déviation minimale</b> : $i = i\'$, $r = r\' = A/2$. Le trajet est symétrique.', '<b>Minimum deviation</b>: $i = i\'$, $r = r\' = A/2$. The path is symmetrical.') : _('Déplacez la lampe, ou le point sur la courbe, jusqu’au creux.', 'Move the lamp, or the point on the graph, to the dip.'); }
+  say: s => { const k = path(s.i, s.A, s.n), m = dMin(s.A, s.n); return k.j == null ? _('La lumière ne sort pas par cette face. Augmentez $i$.', 'The light does not leave by this face. Increase $i$.') : Math.abs(s.i + k.j - s.A - m) < .012 ? _('<b>Déviation minimale</b> : $i = i\'$, $r = r\' = A/2$. Le trajet est symétrique.', '<b>Minimum deviation</b>: $i = i\'$, $r = r\' = A/2$. The path is symmetrical.') : pins ? _('Déplacez l’épingle P, ou le point sur la courbe, jusqu’au creux.', 'Move the pin P, or the point on the graph, to the dip.') : _('Changez l’angle $i$, ou déplacez le point sur la courbe, jusqu’au creux.', 'Change the angle $i$, or move the point on the graph, to the dip.'); }
 });
-FIGS.prisme = fig(() => ({ i: 72, A: 60, n: 1.52 })); FIGS.prisme42 = fig(() => ({ i: 62, A: 42, n: 1.62 }));
+FIGS.prisme = fig(() => ({ i: 72, A: 60, n: 1.52 })); FIGS.prisme42 = fig(() => ({ i: 62, A: 42, n: 1.62 }), 1);
 
 /* Le trajet symétrique, au minimum de déviation */
 const same = (A, D) => ({

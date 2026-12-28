@@ -18,6 +18,33 @@ const CO = () => lang === 'fr' ? '\u00a0:' : ':';
 const num = (x, d = 0) => { const s = x.toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−'); return lang === 'fr' ? s.replace('.', ',') : s; };
 const parse = s => { const t = String(s ?? '').trim().replace(',', '.').replace('−', '-'); return /^-?\d*\.?\d+$|^-?\d+\.$/.test(t) ? parseFloat(t) : null; };
 
+/* ---------- Équations (KaTeX, dans js/lib/katex) ----------
+   \\kr rouge, \\kb bleu, \\kg vert, \\kv violet, \\ko orange : la même grandeur garde la même couleur dans le texte et dans la figure. */
+const MAC = Object.fromEntries(['kr', 'kb', 'kg', 'kv', 'ko'].map(k => ['\\' + k, `\\htmlClass{${k}}{#1}`]));
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+/* Petit écran : on va à la ligne à chaque \\qquad, et aux marques ¦ placées avant un signe = */
+const narrow = matchMedia('(max-width:559px)');
+const foldTex = s => { const m = s.split('¦'); if (narrow.matches && m.length > 2) return `\\begin{aligned}${m[0]} &${m.slice(1).join('\\\\[4pt] &')}\\end{aligned}`; s = m.join(''); return narrow.matches && s.includes('\\qquad') && !s.includes('{aligned}') ? `\\begin{gathered}${s.split('\\qquad').join('\\\\[5pt]')}\\end{gathered}` : s; };
+/* Une équation encore trop large est un peu réduite */
+const fitEq = (root = document) => $$('.ef', root).forEach(e => { e.style.fontSize = ''; const k = e.clientWidth / e.scrollWidth; if (k < .995) e.style.fontSize = Math.max(.72, k * .975).toFixed(3) + 'em'; });
+const tex = (s, big = false) => window.katex ? katex.renderToString(big ? foldTex(s) : s.replace(/¦/g, ''), { displayMode: big, throwOnError: false, trust: true, strict: false, macros: { ...MAC } }) : `<span data-tex="${esc(s)}"${big ? ' data-big' : ''}></span>`;
+const texUp = () => { $$('[data-tex]').forEach(e => { e.outerHTML = tex(e.dataset.tex, 'big' in e.dataset); }); fitEq(); };
+/* Nombre écrit pour KaTeX : 1{,}50 en français, 1.50 en anglais */
+const tn = (x, d = 0) => num(x, d).replace(',', '{,}').replace('−', '-');
+/* Texte avec des formules entre $...$ */
+/* la ponctuation qui suit reste collée à la formule */
+const rich = s => String(s).replace(/\$([^$]+)\$([\u00a0]?[.,;:?!)»]+)?/g, (_m, f, q) => q ? `<span class="nw">${tex(f)}${q}</span>` : tex(f));
+
+/* ---------- Saisir un objet, au doigt ou à la souris ----------
+   el : élément fixe (jamais redessiné) ; o.pick(q, doigt) : nom de l'objet sous le point ; o.move(nom, q, d) ; o.start, o.end(nom, tapé) */
+function grab(el, o) {
+  let on = null, far = 0; const at = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left - el.clientLeft, e.clientY - r.top - el.clientTop]; }, skip = e => e.target.closest('button,input,select,a');
+  el.addEventListener('touchstart', e => { if (e.touches.length === 1 && !skip(e) && o.pick(at(e.touches[0]), true)) e.preventDefault(); }, { passive: false });
+  el.addEventListener('pointerdown', e => { if (e.button || skip(e)) return; const q = at(e), n = o.pick(q, e.pointerType !== 'mouse') || (o.back && o.back(q, e.pointerType !== 'mouse')); if (!n) return; on = { n, q, id: e.pointerId }; far = 0; try { el.setPointerCapture(e.pointerId); } catch (x) { } document.body.classList.add('drag'); if (o.start) o.start(n, q); });
+  el.addEventListener('pointermove', e => { const q = at(e); if (!on) { if (e.pointerType === 'mouse') { const n = skip(e) ? null : o.pick(q); el.classList.toggle('can', !!n); if (o.over) o.over(n); } return; } if (e.pointerId !== on.id) return; const d = [q[0] - on.q[0], q[1] - on.q[1]]; far += Math.hypot(...d); o.move(on.n, q, d); on.q = q; });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { if (!on) return; const n = on.n; on = null; document.body.classList.remove('drag'); if (o.end) o.end(n, far < 5 && t === 'pointerup'); });
+}
+
 const NAMES = () => [_('Réflexion', 'Reflection'), _('Réfraction', 'Refraction'), _('Goniomètre', 'Goniometer')];
 const link = k => k ? `tp${k}.html#tp${k}-${lang}` : `index.html#${lang}`;
 

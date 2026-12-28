@@ -8,7 +8,7 @@ const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [..
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 const PAGE = +(document.documentElement.dataset.tp || 0);
-let lang = (location.hash.match(/^#(?:tp[123]-)?(fr|en)$/) || [])[1] || store.get('tp-snv-langue') || 'fr';
+let lang = (location.hash.match(/^#(?:tp[1-4]-)?(fr|en)$/) || [])[1] || store.get('tp-snv-langue') || 'fr';
 if (lang !== 'en') lang = 'fr';
 
 /* Espaces insécables du français, puis choix de la langue */
@@ -45,7 +45,7 @@ function grab(el, o) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { if (!on) return; const n = on.n; on = null; document.body.classList.remove('drag'); if (o.end) o.end(n, far < 5 && t === 'pointerup'); });
 }
 
-const NAMES = () => [_('Réflexion', 'Reflection'), _('Réfraction', 'Refraction'), _('Goniomètre', 'Goniometer')];
+const NAMES = () => [_('Réflexion', 'Reflection'), _('Réfraction', 'Refraction'), _('Goniomètre', 'Goniometer'), _('Suite', 'Continued')];
 const link = k => k ? `tp${k}.html#tp${k}-${lang}` : `index.html#${lang}`;
 
 function chrome() {
@@ -99,7 +99,7 @@ function angleLoupe(ang, c, sens = 1, help = false) {
   let s = `<rect width="${W}" height="${H}" fill="#fff"/><circle cx="${W / 2}" cy="${cy}" r="${R}" fill="#fdeedd" stroke="#9a5a2a" stroke-width="2"/>`;
   s += line(P(R + 30, ang), P(R - H, ang), c, 9, 'opacity=".25"') + line(P(R + 30, ang), P(R - H, ang), c, 3.4);
   for (let a = mid - 8; a <= mid + 8; a++) { const k = Math.abs(a), l = k % 10 === 0 ? 46 : k % 5 === 0 ? 38 : 24; s += line(P(R, a), P(R - l, a), '#3a1f0b', k % 5 ? 1.6 : 2.8); if (k % 5 === 0) s += text(add(P(R - l - 24, a), [0, 7]), k + '°', '#3a1f0b', 24); else if (help) s += text(add(P(R - l - 16, a), [0, 6]), k, '#9a5a2a', 16); }
-  return `<svg viewBox="0 12 ${W} ${help ? 134 : 122}" role="img" aria-label="${_('Rapporteur à la loupe', 'Magnified protractor')}">${s}</svg>`;
+  return `<svg viewBox="0 10 ${W} 138" role="img" aria-label="${_('Rapporteur à la loupe', 'Magnified protractor')}">${s}</svg>`;
 }
 /* La règle à la loupe, v en cm */
 function rulerLoupe(v, c = RED) {

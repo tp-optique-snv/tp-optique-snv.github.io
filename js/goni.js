@@ -3,8 +3,8 @@
    Les graduations sont exactes : on peut lire le vernier directement sur l'appareil, avec la vue « Vernier ». */
 const GONI = (() => {
   let T3, R, sc, cam, cv, arm, table, disc, prism, rays, lampGlow, lockLed, K = {}, st = 0, wait = null; const Y = 9.4, TOP = 4.78, RG = 8.95;
-  /* view.m : '' = vue libre (az, el), 'vern' = au-dessus du vernier */
-  const view = { m: '', az: -24, el: 36 };
+  /* view.m : '' = vue libre (az, el), 'vern' = au-dessus du vernier. az = 0 : l'œil est derrière la lunette, le collimateur est au fond, comme sur les figures de l'énoncé */
+  const view = { m: '', az: 15, el: 36 };
   function load(cb) { if (st) return st > 0; if (window.THREE) return build(); if (!wait) { wait = document.createElement('script'); wait.src = 'js/lib/three.min.js'; wait.onload = () => { build(); cb(); }; wait.onerror = () => { st = -1; cb(); }; document.head.append(wait); } return false; }
   function build() {
     st = -1;
@@ -58,7 +58,7 @@ const GONI = (() => {
   let from = null, now = null, t0 = 0, vk = '';
   function pose(s) {
     if (view.m === 'vern') { const a = s.T + 6.9, c = cos(a), d = -sin(a), w = clamp(s.W / s.H, .7, 2.2); return { p: [10.6 * c, 14.6, 10.6 * d], t: [8.88 * c, TOP, 8.88 * d], u: [-c, .02, -d], f: 19.6 / w }; }
-    const w = clamp(s.W / s.H, .7, 2.2), k = clamp((view.el - 48) / 36, 0, 1), D = (77 + 38 * k * k * (3 - 2 * k)) * (w < 1.62 ? 1.62 / w : 1), h = 5.2 - 2.4 * cos(view.el); return { p: [-1.5 + D * cos(view.el) * sin(view.az), h + D * sin(view.el), 2.5 + D * cos(view.el) * cos(view.az)], t: [-1.5, h, 2.5], u: [0, 1, 0], f: 28 };
+    const w = clamp(s.W / s.H, .7, 2.2), D = Math.max((57 * sin(view.el) + 13 * cos(view.el) + 4) / .4986, 99 / w), x = -2.5 - 3.5 * cos(view.el), h = 3.4; return { p: [x + D * cos(view.el) * cos(view.az), h + D * sin(view.el), D * cos(view.el) * sin(view.az)], t: [x, h, 0], u: [0, 1, 0], f: 28 };
   }
   function place(s) {
     const g = pose(s), k = view.m + view.go; if (k !== vk) { vk = k; from = now; t0 = from && !s.calm ? performance.now() : 0; } const u = t0 ? clamp((performance.now() - t0) / 650, 0, 1) : 1, q = u * u * (3 - 2 * u); if (u >= 1) t0 = 0;

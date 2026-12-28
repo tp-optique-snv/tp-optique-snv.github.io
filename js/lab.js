@@ -1,13 +1,15 @@
-/* Moteur commun aux trois TP : consigne du moment, scène, réglages, mesures, cahier. Tous les réglages de l'étape restent affichés ;
-   celui dont on a besoin maintenant est signalé en orange.
+/* Moteur commun aux quatre TP : phrase de l'énoncé, consigne du moment, scène, réglages, mesures, énoncé à remplir.
+   Tous les réglages de l'étape restent affichés ; celui dont on a besoin maintenant est signalé en orange.
    Une étape est un objet :
-     tab, h, ref, li : nom court, titre, référence dans le texte du TP, consignes complètes
+     num, tab, h, ref, li : numéro de l'énoncé, nom court, titre, référence dans le texte du TP, consignes complètes
+     en()            : la phrase de l'énoncé qui correspond au geste du moment
      task()          : la consigne du moment ; win() : ce qu'il faut retenir quand l'étape est réussie ; now() : réglages à signaler
      scene()         : { cam: { pts, el }, world, over(o) } pour la paillasse en 3D ; svg() : un graphique
      views()         : ce que voit l'œil ({ cap, eye, meter, flat }) ou une loupe ({ cap, svg })
      ctl(), drag()   : réglages et objets à faire glisser ; pts() : points à faire ; acts() : boutons ; opts() : affichage
      form(), check(), after() : champs à remplir, vérification, suite automatique ; show() : « Me montrer » ; done()
-   Un TP peut aussi fournir bar() : choix en haut de page, bench() et paint() : sa propre paillasse (TP 3). */
+   Un TP fournit aussi sheet() : le texte de l'énoncé, et live() : ce qui s'y remplit tout seul ;
+   bar() : choix en haut de page ; bench() et paint() : sa propre paillasse (TP 3). */
 let S = null, LAB = null;
 const step = () => LAB.exps[S.x].steps[S.st[S.x]];
 
@@ -15,7 +17,7 @@ const inp = (id, label, x = '') => `<input class="n ${S.ok[id] === true ? 'ok' :
 /* Une ligne « nom = [ ] unité », puis le bouton Vérifier */
 const ask = (name, id, unit = '', c = '') => `<div class="eq"${c ? ` style="--c:${c}"` : ''}><label for="in-${id}">${name} =</label>${inp(id, name.replace(/<[^>]+>/g, ''))}${unit ? `<span>${unit}</span>` : ''}</div>`;
 const verify = () => `<button class="btn main" data-do="verify">${_('Vérifier', 'Check')}</button>`;
-const quiz = (id, q, opts, good, note) => { const c = S.qz[id]; return `<div class="qz"><p>${q}</p><div>${opts.map((o, i) => `<button data-qz="${id}" data-c="${i}" data-g="${good}" class="${c === i ? (i === good ? 'ok' : 'no') : ''}">${o}</button>`).join('')}</div>${c != null ? `<p class="c">${note}</p>` : ''}</div>`; };
+const quiz = (id, q, opts, good, note) => { const c = S.qz[id]; return `<div class="qz"><p>${q}</p><div>${opts.map((o, i) => `<button data-qz="${id}" data-c="${i}" data-g="${good}" class="${c === i ? (i === good ? 'ok' : 'no') : ''}">${o}</button>`).join('')}</div>${c === good ? `<p class="c">${note}</p>` : c != null ? `<p class="c">${_('Pas encore : regardez de nouveau le dessin et vos mesures.', 'Not yet: look at the drawing and your measurements again.')}</p>` : ''}</div>`; };
 const has = id => S.ok[id] === true, val = id => parse(S.v[id]);
 const helped = (...ids) => ids.some(i => (S.bad[i] || 0) >= 2); // deux erreurs : la loupe donne plus d'aide
 /* Équation avec les valeurs de l'étudiant */
@@ -25,6 +27,48 @@ const seg = (id, label, list, cur) => `<div class="grp" data-seg="${id}">${label
 /* Tableau de mesures : une ligne par point ; on peut écrire dans n'importe quelle case, le dessin suit */
 const table = ({ n, cur, lab, cols, more }) => `<table class="tm"><tr><th></th>${cols.map(c => `<th${c.c ? ` style="--c:${c.c}"` : ''}>${c.h}</th>`).join('')}${more ? `<th>${more.h}</th>` : ''}</tr>${Array.from({ length: n }, (_u, k) => `<tr data-row="${k}"${k === cur ? ' class="on"' : ''}><th><button data-pt="${k}">${lab(k)}</button></th>${cols.map(c => `<td>${c.id ? inp(c.id(k), lab(k).replace(/<[^>]+>/g, '') + ', ' + c.h.replace(/<[^>]+>/g, ''), ` data-k="${k}"`) : c.v(k)}</td>`).join('')}${more ? `<td>${more.v(k)}</td>` : ''}</tr>`).join('')}</table>`;
 
+/* Tableau de l'énoncé : une colonne par point, une ligne par grandeur. rows : { h : nom dans l'énoncé, s : nom court pour téléphone, c : couleur, id(k) : case à remplir, ou v(k) : valeur affichée } */
+const plain = t => t.replace(/<[^>]+>/g, ''), cells = (n, f) => Array.from({ length: n }, (_u, k) => f(k)).join('');
+const grid = ({ n, cur, lab, head, rows }) => `<div class="hzw"><table class="tm hz"><tr><th>${head}</th>${cells(n, k => `<th data-col="${k}"${k === cur ? ' class="on"' : ''}><button data-pt="${k}">${lab(k)}</button></th>`)}</tr>${rows.map(r => `<tr><th${r.c ? ` style="--c:${r.c}"` : ''}><span class="lg">${r.h}</span><span class="sm">${r.s || r.h}</span></th>${cells(n, k => `<td data-col="${k}"${k === cur ? ' class="on"' : ''}>${r.id ? inp(r.id(k), plain(lab(k)) + ', ' + plain(r.s || r.h), ` data-k="${k}"`) : r.v(k)}</td>`)}</tr>`).join('')}</table></div>`;
+/* Le même tableau dans l'énoncé, rempli avec les mesures ; une case vide reste vide */
+const filled = ({ n, lab, head, rows }) => `<div class="hzw"><table class="hz rd1"><tr><th>${head}</th>${cells(n, k => `<th>${lab(k)}</th>`)}</tr>${rows.map(r => `<tr><th><span class="lg">${r.h}</span><span class="sm">${r.s || r.h}</span></th>${cells(n, k => `<td>${r.id ? has(r.id(k)) ? S.v[r.id(k)] : '' : r.v(k)}</td>`)}</tr>`).join('')}</table></div>`;
+/* Plusieurs bonnes réponses : chaque choix est corrigé tout de suite. S.qm[id] = choix déjà faits */
+const multi = (id, q, opts, good, note) => { const c = S.qm[id] || [], left = good.filter(i => !c.includes(i)).length; return `<div class="qz mq"><p>${q}</p><div>${opts.map((o, i) => `<button data-qm="${id}" data-c="${i}" class="${c.includes(i) ? (good.includes(i) ? 'ok' : 'no') : ''}">${o}</button>`).join('')}</div><p class="c">${!left ? note : c.length ? _(`Encore ${left} à trouver.`, `${left} more to find.`) : _(`Il y a ${good.length} bonnes réponses.`, `There are ${good.length} correct answers.`)}</p></div>`; };
+const multiOk = (id, good) => good.every(i => (S.qm[id] || []).includes(i));
+
+/* ---------- Placer des points sur le papier millimétré ----------
+   o = { id, X(), Y() : axes de graph() ; data() : [[nom, x, y, texte de x, texte de y], …], ou null s'il manque des mesures ; need() : consigne dans ce cas ;
+         more(x, y, fini) : dessin en plus ; top() : réglages au-dessus ; le reste comme une étape }
+   S.pl[id] = { k : point en cours, at : [cm, cm] depuis l'origine, ok : points déjà placés } */
+const grad = (v, d) => num(v, Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) > 1e-6 ? d + 1 : d); // une décimale de plus si la graduation tombe entre deux
+const PL = id => S.pl[id] || (S.pl[id] = { k: 0, at: null, ok: {}, n: 0, bad: 0 });
+function plotStep(o) {
+  const D = () => o.data() || [], key = d => d[1] + '|' + d[2], pl = () => PL(o.id), placed = k => !!D()[k] && pl().ok[k] === key(D()[k]), all = () => !!o.data() && D().every((_d, k) => placed(k)), cur = () => clamp(pl().k, 0, Math.max(0, D().length - 1));
+  const G = () => ({ x: o.X(), y: o.Y() }), at = () => { const g = G(), p = pl(); if (!p.at) p.at = [Math.round(g.x.n * .6), Math.round(g.y.n * .35)]; return [clamp(p.at[0], 0, g.x.n), clamp(p.at[1], 0, g.y.n)]; }, good = k => { const g = G(), d = D()[k]; return [(d[1] - g.x.from) / g.x.per, (d[2] - g.y.from) / g.y.per]; };
+  const next = () => { const j = D().findIndex((_d, i) => !placed(i)); if (j >= 0) pl().k = j; }, put = k => { pl().ok[k] = key(D()[k]); next(); };
+  function mark() {
+    const p = pl(), k = cur(), g = G(), d = D()[k], [x, y] = good(k), [a, b] = at(), ex = Math.abs(a - x) > .11, ey = Math.abs(b - y) > .11; if (!ex && !ey) { p.n++; p.bad = 0; put(k); return say(all() ? '' : _('Bien placé !', 'Well placed!'), true); } p.bad++;
+    const say1 = (t, v, u, ax) => p.bad < 2 ? _(`${t} n’est pas au bon endroit. Regardez l’échelle : 1 cm vaut ${num(ax.per, ax.dp ?? 0)}${u}, donc 1 mm vaut ${num(ax.per / 10, ax.dp2 ?? 1)}${u}.`, `${t} is not in the right place. Look at the scale: 1 cm is ${num(ax.per, ax.dp ?? 0)}${u}, so 1 mm is ${num(ax.per / 10, ax.dp2 ?? 1)}${u}.`) : _(`${t} doit être à ${num(v, 1)} cm du début de l’axe.`, `${t} must be ${num(v, 1)} cm from the start of the axis.`);
+    say(ex ? say1(_('L’abscisse', 'The horizontal position'), x, o.u ?? '°', g.x) : say1(_('L’ordonnée', 'The vertical position'), y, o.u ?? '°', g.y), false);
+  }
+  /* autour de la croix, à la loupe : chaque millimètre se voit */
+  const loupe = () => { const g = G(), [a, b] = at(), u = 104, W = 480, H = 212, X = c => W / 2 + (c - a) * u, Y = c => H / 2 - (c - b) * u; let s = `<rect width="${W}" height="${H}" fill="#fff"/>`, t = ''; for (let m = Math.max(0, Math.ceil((a - 2.4) * 10)); m <= Math.min(g.x.n * 10, (a + 2.4) * 10); m++) { s += line([X(m / 10), 0], [X(m / 10), H], m % 10 ? '#f3cdb4' : '#d98a5a', m % 10 ? m % 5 ? 1 : 2 : 3.4); if (m % 10 === 0) t += text([X(m / 10), H - 9], grad(g.x.from + m / 10 * g.x.per, g.x.d || 0), INK, 20); } for (let m = Math.max(0, Math.ceil((b - 1.1) * 10)); m <= Math.min(g.y.n * 10, (b + 1.1) * 10); m++) { s += line([0, Y(m / 10)], [W, Y(m / 10)], m % 10 ? '#f3cdb4' : '#d98a5a', m % 10 ? m % 5 ? 1 : 2 : 3.4); if (m % 10 === 0) t += text([8, Y(m / 10) + 7], grad(g.y.from + m / 10 * g.y.per, g.y.d || 0), INK, 20, 'text-anchor="start"'); }
+    D().forEach((d, k) => { if (placed(k)) { const q = good(k), p = [X(q[0]), Y(q[1])]; if (p[0] > -20 && p[0] < W + 20 && p[1] > -20 && p[1] < H + 20) s += plus(p, RED, 15); } }); return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${_('Le papier millimétré à la loupe', 'The graph paper, magnified')}">${s}${t}<path d="M${W / 2} 0V${H}M0 ${H / 2}H${W}" stroke="#e07b00" stroke-width="2" ${DASH}/><path d="M${W / 2 - 17} ${H / 2}h34M${W / 2} ${H / 2 - 17}v34" stroke="#e07b00" stroke-width="4.4"/></svg>`; };
+  const ready = () => !!o.data() && !all() && !(o.wait && o.wait()), st = {
+    live: true, plot: true,
+    task: () => !o.data() ? o.need() : o.wait && o.wait() ? o.wait() : (d => _(`Placez le point ${d[0]} : ${d[3]} en abscisse, ${d[4]} en ordonnée.`, `Place the point ${d[0]}: ${d[3]} on the horizontal axis, ${d[4]} on the vertical axis.`))(D()[cur()]),
+    svg: () => { const g = G(), fin = all(); return graph({ label: o.label, x: g.x, y: g.y, body: (x, y, W, H) => { let s = o.more ? o.more(x, y, fin) : ''; D().forEach((d, k) => { if (placed(k)) s += plus([x(d[1]), y(d[2])]); }); if (!ready()) return s; const [a, b] = at(), p = [80 + 40 * a, H - 80 - 40 * b]; return s + `<path d="M${r1(p[0])} ${H - 80}V${r1(p[1])}H80" fill="none" stroke="#e07b00" stroke-width="1.8" ${DASH}/>` + plus(p, '#e07b00', 10) + handle(p, 'pt', 27); } }).svg; },
+    views: () => ready() ? [{ cap: _('Autour de la croix, à la loupe', 'Around the cross, magnified'), svg: loupe() }] : [],
+    ctl: () => ready() ? [{ id: 'gx', label: _('Croix : gauche, droite', 'Cross: left, right'), min: 0, max: G().x.n, step: .05, fine: .1, get: () => at()[0], set: v => { pl().at = [v, at()[1]]; } }, { id: 'gy', label: _('Croix : bas, haut', 'Cross: down, up'), min: 0, max: G().y.n, step: .05, fine: .1, get: () => at()[1], set: v => { pl().at = [at()[0], v]; } }] : [],
+    drag(_n, q) { const g = G(); pl().at = [clamp((q[0] - 80) / 40, 0, g.x.n), clamp((120 + g.y.n * 40 - 80 - q[1]) / 40, 0, g.y.n)]; },
+    pts: () => ({ n: D().length, cur: cur(), hide: !ready(), ok: placed, pick: k => { pl().k = k; }, label: k => D()[k][0] }),
+    acts: () => !ready() ? [] : [{ id: 'mark', main: true, label: _('Marquer le point', 'Mark the point'), run: mark }, ...(pl().n > 1 ? [{ id: 'rest', label: _('Placer les autres points', 'Place the other points'), run: () => { D().forEach((_d, k) => { if (!placed(k)) pl().ok[k] = key(D()[k]); }); } }] : [])],
+    form: () => '', check: () => ({ ok: null, msg: '' }), done: () => all() && !(o.wait && o.wait()),
+    async show(my, ok) { if (!o.data()) return; if (o.wait && o.wait()) return o.showWait(my, ok); if (placed(cur())) next(); refresh(); const [x, y] = good(cur()); await glide('gx', x, my, 700); await glide('gy', y, my, 700); await wait(250); if (ok()) mark(); }
+  };
+  const out = { ...st, ...o }; for (const k of ['X', 'Y', 'data', 'need', 'more', 'wait', 'showWait', 'id', 'label', 'u']) delete out[k]; out.placed = all; return out;
+}
+
 function say(m = '', ok = null) { const f = $('.fb'); f.innerHTML = m; f.className = 'fb' + (ok === true ? ' y' : ok === false ? ' n' : ''); }
 
 function start(def) {
@@ -32,31 +76,35 @@ function start(def) {
   const m = document.createElement('main'); m.className = 'lab'; $('.site').after(m); page();
   onLang.push(() => { for (const v of [S.v, ...Object.values(S.mem || {}).map(x => x.v || {})]) for (const k in v) v[k] = lang === 'fr' ? v[k].replace('.', ',') : v[k].replace(',', '.'); page(); });
   document.addEventListener('click', click);
-  document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.ctl) { stopShow(); setCtl(d.ctl, +e.target.value); } if (d.in) { S.v[d.in] = e.target.value.trim(); if (S.ok[d.in] != null) { delete S.ok[d.in]; e.target.className = 'n'; if (LAB.dirty) LAB.dirty(d.in); tabs(); words(); book(); } } });
-  document.addEventListener('focusin', e => { const d = e.target.dataset || {}; if (d.in) lastIn = d.in; if (d.in && d.k != null && step().pts && step().pts().cur !== +d.k) { step().pts().pick(+d.k); repick(); } });
+  document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.note) { S.note[d.note] = e.target.value; grow1(e.target); save(); } if (d.ctl) { stopShow(); setCtl(d.ctl, +e.target.value); } if (d.in) { S.v[d.in] = e.target.value.trim(); if (S.ok[d.in] != null) { delete S.ok[d.in]; e.target.className = 'n'; if (LAB.dirty) LAB.dirty(d.in); tabs(); words(); book(); } } });
+  document.addEventListener('focusin', e => { const d = e.target.dataset || {}; if (d.in) lastIn = d.in; if (!refocus && d.in && d.k != null && step().pts && step().pts().cur !== +d.k) { step().pts().pick(+d.k); repick(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.in) verifyAll(e.target.dataset.in); if (e.key === 'Escape') $('.calc').hidden = true; });
   wheels(); addEventListener('pagehide', save); narrow.addEventListener('change', () => { LAB.seeing = null; refresh(); lesson(); }); new ResizeObserver(() => { camKey = ''; draw(); }).observe($('main')); document.fonts?.load('600 40px "Zilla Slab"').then(() => { SCENE.forget(); draw(); });
 }
-const fresh = () => ({ ver: LAB.ver, x: 0, st: LAB.exps.map(() => 0), v: {}, ok: {}, bad: {}, qz: {}, seen: S?.seen || {}, flat: false, light: false, az: 0, tilt: 0, mem: {}, ...LAB.fresh() });
+const fresh = () => ({ ver: LAB.ver, x: 0, st: LAB.exps.map(() => 0), v: {}, ok: {}, bad: {}, qz: {}, qm: {}, pl: {}, note: S?.note || {}, seen: S?.seen || {}, flat: false, light: false, az: 0, tilt: 0, mem: {}, ...LAB.fresh() });
 const save = () => { store.set(LAB.key, S); const all = LAB.exps.flatMap(x => x.steps), p = store.get('tp-snv-fait') || {}; p[PAGE] = [all.filter(s => s.done()).length, all.length]; store.set('tp-snv-fait', p); };
 
 /* ---------- Page ---------- */
 const ICO = { calc: '<rect x="5" y="3" width="14" height="18"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>', reset: '<path d="M5 12a7 7 0 1 0 2.4-5.3M7 3v4h4"/>' }, ico = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">${ICO[k]}</svg>`;
 function page() {
-  const d = LAB.text(); document.title = d.title + ', TP SNV L1'; vsig = null; camKey = ''; LAB.seeing = null;
-  $('main').innerHTML = `<div class="wrap" id="simu"><div class="head"><h1><span class="lg">${d.title}</span><span class="sm">${NAMES()[PAGE - 1]}</span></h1><nav class="sub" aria-label="${_('Dans cette page', 'On this page')}"><a href="#cours"><span class="lg">${_('Lire le cours', 'Read the lesson')}</span><span class="sm">${_('Cours', 'Lesson')}</span></a><a href="#cahier"><span class="lg">${_('Cahier de mesures', 'Lab book')}</span><span class="sm">${_('Cahier', 'Lab book')}</span></a></nav><button class="btn ico" data-do="calc">${ico('calc')}<span>${_('Calculatrice', 'Calculator')}</span></button><button class="btn ico" data-do="reset">${ico('reset')}<span>${_('Recommencer', 'Start again')}</span></button></div>
-  <div class="tabrow"><ol class="tabs"></ol><div class="bar"></div></div>
-  <div class="task"><p class="big" aria-live="polite"></p><div class="ptsw"></div></div>
+  const d = LAB.text(); document.title = plain(d.title) + ', TP SNV L1'; vsig = null; camKey = ''; LAB.seeing = null;
+  $('main').innerHTML = `<div class="wrap" id="simu"><div class="head"><h1><span class="lg">${d.mid ? `<span class="w1">${d.title}</span><span class="w2">${d.mid}</span>` : d.title}</span><span class="sm">${d.short || NAMES()[PAGE - 1]}</span></h1><nav class="sub" aria-label="${_('Dans cette page', 'On this page')}"><a href="#enonce">${_('Énoncé', 'TP text')}</a><a href="#cours">${_('Cours', 'Lesson')}</a></nav><button class="btn ico" data-do="calc">${ico('calc')}<span>${_('Calculatrice', 'Calculator')}</span></button><button class="btn ico" data-do="reset">${ico('reset')}<span>${_('Recommencer', 'Start again')}</span></button></div>
+  <div class="tabrow${LAB.exps.length > 1 ? '' : ' one'}"><div class="bar"></div><ol class="tabs"></ol></div>
+  <div class="task"><p class="enon"></p><p class="big" aria-live="polite"></p><div class="ptsw"></div></div>
   ${LAB.bench ? LAB.bench() : `<div class="bench"><div class="stage"><canvas class="c3" role="img"></canvas><svg class="over"></svg><div class="plain" hidden></div></div>
    <div class="low"><div class="ctl"></div><div class="opts"></div></div><div class="side"><div class="views"></div>${panelHtml()}</div></div>`}
   <details class="full"><summary>${_('Toutes les consignes de cette étape', 'All the instructions for this step')}</summary><div class="do"></div></details></div>
-  <section class="wrap sect" id="cahier"><h2>${_('Cahier de mesures', 'Lab book')}</h2><div class="book"></div><p style="margin-top:14px"><button class="btn" data-do="copy">${_('Copier le cahier', 'Copy the lab book')}</button></p></section>
+  <section class="wrap enonce" id="enonce">${sheetHtml()}</section>
   <section class="wrap cours" id="cours"></section>
   <section class="wrap notes"><div><h3>${_('Ce qui est réel, ce qui est simplifié', 'What is real, what is simplified')}</h3><p>${_('Entraînement virtuel : le vrai TP se fait au laboratoire, avec vos propres mesures. ', 'Virtual practice: the real TP is done in the laboratory, with your own measurements. ')}${d.real}</p></div><div><h3>Sources</h3><p>${d.src}</p></div></section>${calcHtml()}`;
-  /* hauteur des réglages placés sous la scène : la scène laisse la place, tout tient sur un écran */
-  const low = $('.bench > .low'); if (low) new ResizeObserver(() => low.parentNode.style.setProperty('--low', low.offsetHeight + 14 + 'px')).observe(low);
+  /* hauteur de ce qui est placé sous la scène : la scène laisse la place, tout tient sur un écran */
+  const low = $('.bench > .low'); if (low) { const p = $('.bench .panel'), o = new ResizeObserver(fitLow); o.observe(low); o.observe(p); } $$('.enonce textarea').forEach(grow1);
   if (LAB.mounted) LAB.mounted(); stageGrab(); build(); lesson();
 }
+const fitLow = () => { const b = $('.bench'), e = b && $(b.classList.contains('tri') ? '.panel' : '.low', b); if (e) b.style.setProperty('--low', e.offsetHeight + (e.offsetHeight ? 14 : 0) + 'px'); };
+/* place prise au-dessus de la scène, mesurée quand on change d'étape */
+const fitTop = () => { const b = $('.bench,.gon'); if (b) b.style.setProperty('--top', Math.round(b.getBoundingClientRect().top + scrollY + 16) + 'px'); };
+const grow1 = e => { e.style.height = 'auto'; e.style.height = Math.max(58, e.scrollHeight + 4) + 'px'; };
 const panelHtml = () => '<div class="panel"><div class="see"></div><div class="form"></div><div class="dock"><p class="fb" role="status"></p><div class="acts"></div></div></div>';
 /* Le cours attend sa bibliothèque d'équations, la simulation non */
 let first = true;
@@ -64,34 +112,37 @@ function lesson() { if (!(window.katex && typeof COURS !== 'undefined' && COURS[
 function build() {
   const s = step(), X = LAB.exps; busy = 0; ctlSig = null;
   $('.bar').innerHTML = (X.length > 1 ? `<div class="seg pick" role="group" aria-label="${_('Partie du TP', 'Part of the TP')}">${X.map((x, i) => `<button data-x="${i}" aria-pressed="${i === S.x}">${x.name()}</button>`).join('')}</div>` : '') + (LAB.bar ? LAB.bar() : '');
-  $('.do').innerHTML = `<h3>${s.h()}</h3><p class="ref">${s.ref()}</p><ol>${s.li().map(t => `<li>${t}</li>`).join('')}</ol>`;
+  $('.do').innerHTML = `<h3>${s.h()}</h3>${s.ref ? `<p class="ref">${s.ref()}</p>` : ''}<ol>${s.li().map(t => `<li>${t}</li>`).join('')}</ol>`;
   if (s.mount) s.mount();
-  say(''); refresh();
+  say(''); refresh(); fitTop();
 }
 /* Tout sauf le dessin */
 function refresh() { controls(); form(); tabs(); draw(); book(); }
 function tabs() {
-  $('.tabs').innerHTML = LAB.exps[S.x].steps.map((s, i) => `<li><button data-st="${i}" class="${s.done() ? 'ok' : ''}"${i === S.st[S.x] ? ' aria-current="step"' : ''}>${s.done() ? `<b aria-label="${_('faite', 'done')}">✓</b>` : i + 1 + '.'} ${s.tab()}</button></li>`).join('');
+  $('.tabs').innerHTML = LAB.exps[S.x].steps.map((s, i) => `<li><button data-st="${i}" class="${s.done() ? 'ok' : ''}"${i === S.st[S.x] ? ' aria-current="step"' : ''}>${s.done() ? `<b aria-label="${_('faite', 'done')}">✓</b> ` : ''}${s.num != null ? (s.num ? s.num + ' ' : '') : s.done() ? '' : i + 1 + '. '}${s.tab()}</button></li>`).join('');
   const a = $('.tabs [aria-current]'), t = $('.tabs'); if (t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - t.offsetLeft - 60; acts();
 }
+/* Il manque une étape précédente : un seul bouton, qui y mène. LAB.miss() renvoie [partie, étape] ou null */
+const nameOf = (x, i) => { const s = LAB.exps[x].steps[i]; return `${s.num ?? i + 1 + '.'} ${s.tab()}`.trim(); };
 function acts() {
-  const s = step(), n = LAB.exps[S.x].steps.length, i = S.st[S.x], d = s.done(), a = s.acts ? s.acts() : [];
-  $('.panel .acts').innerHTML = a.map(b => `<button class="btn ${b.main ? 'main' : ''}" data-act="${b.id}">${b.label}</button>`).join('') + (d && i < n - 1 ? `<button class="btn main" data-do="next">${_('Étape suivante', 'Next step')}</button>` : d && S.x < LAB.exps.length - 1 ? `<button class="btn main" data-do="nextx">${LAB.exps[S.x + 1].name()}</button>` : '') + (s.show && !d ? `<button class="btn help" data-do="show">${_('Me montrer', 'Show me')}</button>` : '');
+  const s = step(), n = LAB.exps[S.x].steps.length, i = S.st[S.x], d = s.done(), m = !d && LAB.miss ? LAB.miss() : null, a = s.acts ? s.acts() : [];
+  $('.panel .acts').innerHTML = m ? `<button class="btn main" data-do="miss">${_('Aller à « ' + nameOf(...m) + ' »', 'Go to “' + nameOf(...m) + '”')}</button>` : a.map(b => `<button class="btn ${b.main ? 'main' : ''}" data-act="${b.id}">${b.label}</button>`).join('') + (d && i < n - 1 ? `<button class="btn main" data-do="next">${_('Étape suivante', 'Next step')}</button>` : d && S.x < LAB.exps.length - 1 ? `<button class="btn main" data-do="nextx">${LAB.exps[S.x + 1].name()}</button>` : '') + (s.show && !d ? `<button class="btn help" data-do="show">${_('Me montrer', 'Show me')}</button>` : '');
   const tog = (id, on, t) => `<button data-do="${id}" aria-pressed="${!!on}">${t}</button>`;
   if (!LAB.controls) $('.opts').innerHTML = (s.scene && s.scene().cam.el !== 90 && SCENE.ok ? tog('flat', S.flat, _('Vue de dessus', 'Top view')) + (S.az || S.tilt ? `<button data-do="front">${_('Remettre la vue', 'Reset the view')}</button>` : '') : '') + (s.light ? tog('light', S.light, _('Montrer la lumière', 'Show the light')) : '') + (s.opts ? s.opts() : '');
 }
 function form() {
   const s = step(), old = document.activeElement?.dataset?.in, sel = old && [document.activeElement.selectionStart, document.activeElement.selectionEnd]; points();
   lastForm = s.form ? s.form() : ''; $('.form').innerHTML = lastForm; fitEq($('.form')); const f = $$('.form input[data-in]'), v = $('.form [data-do=verify]'); if (v && f.length && f.every(e => has(e.dataset.in))) v.hidden = true;
-  if (old) { const e = $('#in-' + old); if (e) { e.focus({ preventScroll: true }); try { e.setSelectionRange(...sel); } catch (x) { } } } words();
+  if (old) { const e = $('#in-' + old); if (e) { refocus = true; e.focus({ preventScroll: true }); refocus = false; try { e.setSelectionRange(...sel); } catch (x) { } } } words();
 }
 function points() { const s = step(), p = s.pts && s.pts(); $('.ptsw').innerHTML = p && !p.hide ? `<div class="pts" role="group">${Array.from({ length: p.n }, (_u, k) => `<button data-pt="${k}" class="${p.ok(k) ? 'ok' : ''}" aria-pressed="${k === p.cur}">${p.label(k)}</button>`).join('')}</div>` : ''; }
 /* Changement de point sans refaire le tableau : le curseur reste dans sa case */
-function repick() { points(); const c = step().pts().cur; $$('.form [data-row]').forEach(r => r.classList.toggle('on', +r.dataset.row === c)); controls(); acts(); words(); draw(); }
-let lastForm = '';
+function repick() { points(); const c = step().pts().cur; $$('.form [data-row],.form [data-col]').forEach(r => r.classList.toggle('on', +(r.dataset.row ?? r.dataset.col) === c)); controls(); acts(); words(); draw(); }
+let lastForm = '', refocus = false; // refocus : la case reprend le curseur après un nouveau dessin, sans changer de point
 /* Consigne du moment, et réglage à utiliser maintenant */
 function words() {
   const s = step(), won = s.done() && s.win, t = won ? s.win() : s.task(), b = $('.task .big'); if (b.innerHTML !== t) b.innerHTML = t; $('.task').classList.toggle('won', !!won);
+  const e = $('.enon'), q = s.en ? `<b>${_('Énoncé', 'TP text')}${CO()}</b> ${s.en()}` : ''; if (e.dataset.k !== q) { e.dataset.k = q; e.innerHTML = q; e.hidden = !q; }
   const now = !won && s.now ? s.now() : []; $$('[data-wh],[data-seg]').forEach(e => e.classList.toggle('now', now.includes(e.dataset.wh || e.dataset.seg)));
 }
 
@@ -151,7 +202,7 @@ function paint() {
     SCENE.init(); const W = st.clientWidth, H = st.clientHeight, [q, ns] = quality(), cam = camera(sc, W, H); VC = { cam, W, H }; if (!(SCENE.ok && SCENE.render(c3, W * q, H * q, cam, sc.world, ns))) SCENE.flat(c3, W * q, H * q, cam, sc.world);
     HAND = []; ov.setAttribute('viewBox', `0 0 ${W} ${H}`); ov.innerHTML = sc.over ? sc.over(overlay(cam, W, H)) : ''; c3.setAttribute('aria-label', s.h().replace(/<[^>]+>/g, ''));
   } else if (s.svg) { pl.innerHTML = s.svg(); HAND = svgHands(pl); }
-  const V = s.views ? s.views() : [], sig = V.map(v => (v.eye ? 'e' : 's') + (v.meter ? 'm' : '')).join(); $('.bench').classList.toggle('aim', V.some(v => v.eye || v.top)); $('.bench').classList.toggle('solo', !V.length); $('.bench').classList.toggle('tri', !!(s.tri && V.length)); if (sig !== vsig) { vsig = sig; $('.views').innerHTML = V.map(v => `<figure class="view"><figcaption></figcaption>${v.eye ? '<canvas role="img"></canvas>' : ''}<div class="body"></div>${v.meter ? '<div class="meter"><i></i><b></b><span></span></div>' : ''}</figure>`).join(''); }
+  const V = s.views ? s.views() : [], sig = V.map(v => (v.eye ? 'e' : 's') + (v.meter ? 'm' : '')).join(); $('.bench').classList.toggle('aim', V.some(v => v.eye || v.top)); $('.bench').classList.toggle('solo', !V.length); if ($('.bench').classList.contains('tri') !== !!(s.tri && V.length)) { $('.bench').classList.toggle('tri', !!(s.tri && V.length)); fitLow(); } if (sig !== vsig) { vsig = sig; $('.views').innerHTML = V.map(v => `<figure class="view"><figcaption></figcaption>${v.eye ? '<canvas role="img"></canvas>' : ''}<div class="body"></div>${v.meter ? '<div class="meter"><i></i><b></b><span></span></div>' : ''}</figure>`).join(''); }
   V.forEach((v, i) => {
     const f = $$('.view')[i]; $('figcaption', f).innerHTML = v.cap;
     if (v.eye) { const cv = $('canvas', f), W = f.clientWidth, H = Math.round(W * .56), [q, ns] = quality(); cv.style.height = H + 'px'; cv.setAttribute('aria-label', v.cap.replace(/<[^>]+>/g, '')); if (SCENE.ok) { SCENE.render(cv, W * q, H * q, SCENE.eyeCam(v.eye.E, v.eye.F, v.eye.zoom), v.eye.world, ns); $('.body', f).innerHTML = ''; } else { cv.hidden = true; $('.body', f).innerHTML = v.flat(); } }
@@ -181,7 +232,19 @@ function overlay(cam, W, H, Pf) {
     handle: (p, name, tip = '', z = 0, r = 30, soft = false) => { const q = P(p, z), R = Math.max(24, r * k); HAND.push([q, name, R + 14]); if (soft) return `<circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="${r1(6.5 * k)}" fill="#e07b00" stroke="#fff" stroke-width="${r1(2.2 * k)}"/>`; let s = `<circle cx="${r1(q[0])}" cy="${r1(q[1])}" r="${r1(R)}" fill="none" stroke="#e07b00" stroke-width="${3 * k}" stroke-dasharray="7 5"/>`; if (tip && !S.seen[name]) { const out = Array.isArray(tip), t = out ? tip[0] : tip, w = t.length * 8.6 * k + 18 * k, sd = q[0] < W / 2 ? -1 : 1, lat = out && (sd < 0 ? q[0] : W - q[0]) > R + 9 * k + w + 4, up = q[1] > H * .74 || (out && q[1] > R + 42 * k), y = lat ? q[1] : q[1] + (up ? -1 : 1) * (R + (out ? 22 : 26) * k), x = lat ? q[0] + sd * (R + 9 * k + w / 2) : clamp(q[0], w / 2 + 6, W - w / 2 - 6), tri = lat ? `M${r1(x - sd * w / 2)} ${r1(y - 8)}L${r1(q[0] + sd * (R + 4))} ${r1(y)}L${r1(x - sd * w / 2)} ${r1(y + 8)}Z` : `M${r1(q[0] - 8)} ${r1(y)}L${r1(q[0])} ${r1(q[1] + (up ? -1 : 1) * (R + 5))}L${r1(q[0] + 8)} ${r1(y)}Z`; s += `<circle class="ping" cx="${r1(q[0])}" cy="${r1(q[1])}" r="${r1(R)}" fill="none" stroke="#e07b00" stroke-width="4"/><g class="tip"><path d="${tri}" fill="#e07b00"/><rect x="${r1(x - w / 2)}" y="${r1(y - 17 * k)}" width="${r1(w)}" height="${r1(34 * k)}" rx="4" fill="#e07b00"/><text x="${r1(x)}" y="${r1(y + 6 * k)}" font-size="${r1(17.5 * k)}" font-weight="600" fill="#fff" text-anchor="middle">${t}</text></g>`; } return s; }
   }; return o;
 }
-function book() { $('.book').innerHTML = LAB.book() || `<p class="c">${_('Vos mesures et le détail des calculs s’écriront ici.', 'Your measurements and the calculations will be written here.')}</p>`; fitEq($('.book')); save(); }
+/* ---------- L'énoncé, qui se remplit avec les mesures ----------
+   Les morceaux data-live viennent de LAB.live() ; les réponses écrites sont gardées dans S.note */
+const FE = {
+  h: t => `<h3>${t}</h3>`, h4: t => `<h4>${t}</h4>`, p: (...t) => t.map(x => `<p>${rich(x)}</p>`).join(''), live: n => `<div class="lv" data-live="${n}"></div>`,
+  fig: (svg, cap) => `<figure class="efig">${svg}${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`,
+  go: (x, s, t) => `<button class="golab" data-gx="${x}" data-gs="${s}">${t || _('Faire dans la simulation', 'Do it in the simulation')}</button>`,
+  /* mode opératoire : [texte de l'énoncé, partie, étape] */
+  li: rows => `<ul class="proc">${rows.map(([t, x, s]) => `<li>${rich(t)}${x == null ? '' : ' ' + FE.go(x, s, _('Faire', 'Do it'))}</li>`).join('')}</ul>`,
+  /* question : numéro et texte de l'énoncé, étape de la simulation, ce qu'elle a donné, réponse de l'étudiant, réponse possible */
+  q: (n, t, o) => `<div class="quest"><p class="qt"><b>${n}</b> <span>${rich(t)} ${o.x == null ? '' : FE.go(o.x, o.s)}</span></p>${o.live ? FE.live(o.live) : ''}<textarea data-note="${o.id}" rows="2" aria-label="${_('Votre réponse', 'Your answer')}, ${esc(n)}" placeholder="${_('Votre réponse…', 'Your answer…')}">${esc(S.note[o.id] || '')}</textarea>${o.rep ? `<details class="rep"><summary>${_('Voir une réponse possible', 'See a possible answer')}</summary>${o.rep.map(x => x[0] === '=' ? `<div class="ef">${tex(x.slice(1), true)}</div>` : `<p>${rich(x)}</p>`).join('')}</details>` : ''}</div>`
+};
+const sheetHtml = () => `<p class="hint">${_('Voici le texte du TP. Les tableaux et les résultats se remplissent avec la simulation. Écrivez vos réponses sous chaque question : elles restent dans ce navigateur.', 'Here is the text of the TP. The tables and results are filled in by the simulation. Write your answers under each question: they stay in this browser.')}</p>${LAB.sheet()}<p class="eprint"><button class="btn" data-do="printe">${_('Imprimer l’énoncé avec mes réponses', 'Print the TP text with my answers')}</button></p>`;
+function book() { const L = LAB.live ? LAB.live() : {}; $$('[data-live]').forEach(e => { const h = L[e.dataset.live] || ''; if (e.dataset.k !== h) { e.dataset.k = h; e.innerHTML = h; fitEq(e); } }); save(); }
 
 /* ---------- Glisser dans la scène ---------- */
 /* La poignée la plus proche du doigt ; ailleurs, on fait tourner la vue */
@@ -202,21 +265,23 @@ function later(f, t = 900) { const k = ++busy; setTimeout(() => { if (k === busy
 const slide = e => e && e.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
 function click(e) {
   const j = e.target.closest('[data-jump]'); if (j) { const t = $(j.dataset.jump), st = $('.gon .stage'); return scrollBy({ top: t.getBoundingClientRect().top - (getComputedStyle(st).position === 'sticky' && t !== st ? st.offsetHeight + 8 : 8), behavior: calm.matches ? 'auto' : 'smooth' }); }
+  const n = e.target.closest('.enon'); if (n) return n.classList.toggle('all');
   const a = e.target.closest('.sub a,.how'); if (a) { e.preventDefault(); return slide($(a.getAttribute('href'))); }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.x != null) go(+d.x, null); else if (d.st != null) { S.st[S.x] = +d.st; stopShow(); build(); $(`[data-st="${d.st}"]`).focus({ preventScroll: true }); }
   else if (d.gx) { go(+d.gx, +d.gs); slide($('#simu')); }
-  else if (d.pt != null) { stopShow(); step().pts().pick(+d.pt); say(''); if (b.closest('.tm')) { repick(); $(`#in-${CSS.escape($(`.form [data-row="${d.pt}"] input`)?.dataset.in || 'x')}`)?.focus({ preventScroll: true }); } else { refresh(); $(`.ptsw [data-pt="${d.pt}"]`)?.focus({ preventScroll: true }); } }
+  else if (d.pt != null) { stopShow(); step().pts().pick(+d.pt); say(''); if (b.closest('.tm')) { repick(); $(`#in-${CSS.escape($(`.form [data-row="${d.pt}"] input,.form [data-col="${d.pt}"] input`)?.dataset.in || 'x')}`)?.focus({ preventScroll: true }); } else { refresh(); $(`.ptsw [data-pt="${d.pt}"]`)?.focus({ preventScroll: true }); } }
   else if (d.nudge) { if (!e.detail) { const c = ctl(d.nudge); if (c && c.off && c.off()) c.no && c.no(); else if (c) setCtl(d.nudge, c.get() + d.d * (c.fine || c.step)); } }
   else if (d.act) { stopShow(); (step().acts().find(x => x.id === d.act) || {}).run?.(); refresh(); }
   else if (d.opt) { stopShow(); if (!(LAB.opt && LAB.opt(d.opt)) && step().opt) step().opt(d.opt); build2(); $(`[data-opt="${d.opt}"]`)?.focus({ preventScroll: true }); }
   else if (d.qz) { S.qz[d.qz] = +d.c; refresh(); }
+  else if (d.qm) { const c = S.qm[d.qm] || (S.qm[d.qm] = []); if (!c.includes(+d.c)) c.push(+d.c); refresh(); }
   else if (d.do === 'verify') verifyAll();
   else if (d.do === 'reset') { S = fresh(); stopShow(); build(); }
-  else if (d.do === 'next') { S.st[S.x]++; stopShow(); build(); up(); } else if (d.do === 'nextx') { go(S.x + 1, 0); up(); }
+  else if (d.do === 'next') { S.st[S.x]++; stopShow(); build(); up(); } else if (d.do === 'nextx') { go(S.x + 1, 0); up(); } else if (d.do === 'miss') { const m = LAB.miss(); if (m) { go(...m); up(); } }
   else if (d.do === 'show') show(); else if (d.do === 'flat') { S.flat = !S.flat; acts(); draw(); } else if (d.do === 'light') { S.light = !S.light; acts(); draw(); } else if (d.do === 'front') { S.az = S.tilt = 0; acts(); draw(); }
   else if (d.do === 'print') print();
-  else if (d.do === 'copy') navigator.clipboard?.writeText($('.book').innerText).then(() => { b.textContent = _('Cahier copié', 'Lab book copied'); }, () => { b.textContent = _('Copie bloquée : sélectionnez le texte', 'Copy blocked: select the text'); });
+  else if (d.do === 'printe') { const h = document.documentElement; h.dataset.print = 'enonce'; $$('.enonce details').forEach(e => { e.open = false; }); print(); addEventListener('afterprint', () => delete h.dataset.print, { once: true }); }
   else if (d.do === 'calc') { const c = $('.calc'); c.hidden = !c.hidden; if (!c.hidden) $('.calc input').focus(); } else if (d.k != null) key(d.k);
 }
 /* Après un choix en haut de page : les boutons du haut changent aussi, le message reste */
@@ -226,7 +291,7 @@ const up = () => { const t = $('.tabrow').getBoundingClientRect().top; if (t < 0
 
 /* Vérifie tous les champs visibles. Un champ vide : on y place le curseur. */
 function verifyAll(from) {
-  const f = $$('.form input[data-in]'); if (from) { const e = f.find(x => x.dataset.in === from), n = f[f.indexOf(e) + 1]; if (e.value.trim() && n && !n.value.trim()) return n.focus(); }
+  const f = $$('.form input[data-in]'); if (from) { const e = f.find(x => x.dataset.in === from), n = f[f.indexOf(e) + 1], g = e.closest('.lec,table'); if (e.value.trim() && n && !n.value.trim() && g && g.contains(n)) return n.focus(); } /* Entrée : case suivante dans un tableau ou une lecture, sinon on vérifie */
   say(''); let last = null, bad = null, empty = null; for (const e of f) { if (!e.value.trim()) { empty = empty || e; continue; } if (S.ok[e.dataset.in] !== true) { check(e.dataset.in, e.value); if (S.ok[e.dataset.in] !== true) bad = bad || e; last = e; } }
   if (!last && empty) say(_('Écrivez d’abord votre valeur.', 'Type your value first.'), false); const t = [$('.fb').innerHTML, $('.fb').className], id = (bad || empty)?.dataset.in; if (id) document.activeElement?.blur?.(); refresh(); if (last) { $('.fb').innerHTML = t[0]; $('.fb').className = t[1]; }
   if (id && !matchMedia('(pointer:coarse)').matches) $('#in-' + id)?.focus({ preventScroll: true }); if (!bad && !empty && step().after) later(() => step().after());
@@ -243,7 +308,7 @@ async function glide(id, to, my, T = 1100) {
   const c = ctl(id); if (!c) return; const a = c.get(), t0 = performance.now(); if (calm.matches) T = 1;
   while (my === anim) { const k = clamp((performance.now() - t0) / T, 0, 1), q = k * k * (3 - 2 * k); ctl(id).set(a + (to - a) * q); sync(); draw(); words(); if (k === 1) break; await new Promise(r => setTimeout(r, 16)); }
 }
-async function show() { stopShow(); const my = anim; say(''); await step().show(my, () => my === anim); if (my === anim) refresh(); }
+async function show() { stopShow(); const my = anim; document.activeElement?.matches('input[data-in]') && document.activeElement.blur(); say(''); await step().show(my, () => my === anim); if (my === anim) refresh(); }
 function fill(id, v) { check(id, lang === 'fr' ? String(v).replace('.', ',') : String(v)); const t = [$('.fb').innerHTML, $('.fb').className]; refresh(); $('.fb').innerHTML = t[0]; $('.fb').className = t[1]; }
 
 /* ---------- Calculatrice en degrés ---------- */
@@ -261,7 +326,7 @@ const res = v => num(+v.toPrecision(7), Math.min(5, (String(+v.toPrecision(7)).s
 function key(k) {
   const e = $('.calc input'), r = $('.cr'), p = e.selectionStart ?? e.value.length;
   if (k === 'C') { e.value = ''; r.innerHTML = '&nbsp;'; } else if (k === '⌫') { const m = e.value.slice(0, p).match(/(asin\(|sin\(|√\(|.)$/); if (m) { e.value = e.value.slice(0, p - m[0].length) + e.value.slice(p); e.setSelectionRange(p - m[0].length, p - m[0].length); } }
-  else if (k === '=' || k === 'put') { const v = calc(e.value); r.textContent = v == null ? _('Calcul incomplet', 'Incomplete calculation') : '= ' + res(v); if (k === 'put' && v != null) { const f = $(`.form input[data-in="${lastIn}"]`) || $$('.form input[data-in]').find(x => !x.value) || $('.form input[data-in]'); if (f) { f.value = num(+v.toFixed(PAGE === 3 ? 4 : 2), PAGE === 3 ? 4 : 2).replace('−', '-'); S.v[f.dataset.in] = f.value; f.focus(); $('.calc').hidden = true; } } }
+  else if (k === '=' || k === 'put') { const v = calc(e.value); r.textContent = v == null ? _('Calcul incomplet', 'Incomplete calculation') : '= ' + res(v); if (k === 'put' && v != null) { const f = $(`.form input[data-in="${lastIn}"]`) || $$('.form input[data-in]').find(x => !x.value) || $('.form input[data-in]'); if (f) { { const d = PAGE > 2 ? 4 : 3, t = String(+v.toFixed(d)); f.value = lang === 'fr' ? t.replace('.', ',') : t; } S.v[f.dataset.in] = f.value; f.focus(); $('.calc').hidden = true; } } }
   else { const c = k === ',' ? (lang === 'fr' ? ',' : '.') : k; e.setRangeText(c, p, e.selectionEnd ?? p, 'end'); } if (!matchMedia('(pointer:coarse)').matches && k !== 'put') e.focus(); else if (k !== 'put') e.blur();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest?.('.calc')) key('='); });

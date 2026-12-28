@@ -152,7 +152,9 @@ void main() {
   /* ---------- Corps : miroir ou verre ---------- */
   const pl = (n, p) => [n[0], n[1], n[0] * p[0] + n[1] * p[1]];
   const mirrorBody = (o, u, n, len, H = 2.9) => ({ type: 1, H, front: n, outline: [o, [o[0] + u[0] * len, o[1] + u[1] * len], [o[0] + u[0] * len - n[0] * .4, o[1] + u[1] * len - n[1] * .4], [o[0] - n[0] * .4, o[1] - n[1] * .4]], planes: [pl(n, o), pl([-n[0], -n[1]], [o[0] - n[0] * .4, o[1] - n[1] * .4]), pl(u, [o[0] + u[0] * len, o[1] + u[1] * len]), pl([-u[0], -u[1]], o)] });
-  const halfBody = (R, n, H = 3.5) => ({ type: 2, H, R, n, outline: Array.from({ length: 41 }, (_u, i) => [R * cos(i * 4.5), R * sin(i * 4.5)]), planes: [[0, -1, 0]] });
-  const prismBody = (ap, h, a, b, n, H = 3.5) => ({ type: 2, H, n, outline: [[-a, a], [-b, b], [b, b], [a, a]].map(([x, y]) => [ap[0] + x * sin(h), ap[1] + y * cos(h)]), planes: [pl([-cos(h), -sin(h)], ap), pl([cos(h), -sin(h)], ap), pl([0, -1], [ap[0], ap[1] + a * cos(h)]), pl([0, 1], [ap[0], ap[1] + b * cos(h)])] });
+  /* demi-cylindre : face plane sur y = 0, matière du côté y < 0 (loin de l'étudiant) */
+  const halfBody = (R, n, H = 3.5) => ({ type: 2, H, R, n, outline: Array.from({ length: 41 }, (_u, i) => [R * cos(i * 4.5), -R * sin(i * 4.5)]), planes: [[0, 1, 0]] });
+  /* prisme d'arête ap, coupé près de l'arête : faces de directions t1 et t2, de normales sortantes n1 et n2, matière entre a et b cm de l'arête */
+  const prismBody = (ap, g, a, b, n, H = 3.5) => { const at = (t, q) => [ap[0] + t[0] * q, ap[1] + t[1] * q], w = Math.hypot(g.t1[0] + g.t2[0], g.t1[1] + g.t2[1]), m = [(g.t1[0] + g.t2[0]) / w, (g.t1[1] + g.t2[1]) / w]; return { type: 2, H, n, outline: [at(g.t1, a), at(g.t1, b), at(g.t2, b), at(g.t2, a)], planes: [pl(g.n1, ap), pl(g.n2, ap), pl([-m[0], -m[1]], at(g.t1, a)), pl(m, at(g.t1, b))] }; };
   return { init, render, flat, eyeCam, tableCam, project, unproject, fit, mirrorBody, halfBody, prismBody, forget: () => { key = null; }, size: s => { SZ = s; key = null; }, off: () => { state = -1; }, get ok() { return state > 0; } };
 })();

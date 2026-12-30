@@ -44,6 +44,7 @@ sub,sup{font-size:.7em;line-height:0}
 .adv{font-weight:600;color:var(--good)}
 .foot{border-top:2px solid var(--rule);margin-top:56px;padding-block:22px 32px;font-size:17px;color:var(--soft)}
 .foot p+p{margin-top:4px}
+.foot .by{margin-top:12px;color:var(--text);font-weight:600}
 
 /* Accueil */
 .intro{padding-block:44px 34px;display:flex;flex-wrap:wrap;gap:22px 56px;align-items:flex-end}

@@ -48,6 +48,8 @@ html:not([data-tp]) .brand{font-size:27px;min-height:58px}html:not([data-tp]) .b
 .foot .by{margin-top:12px;color:var(--text);font-weight:600}
 
 /* Accueil */
+/* avertissement en haut de l’accueil */
+.avis{border-bottom:2px solid var(--rule);background:var(--page);font-size:18px;line-height:1.45}.avis p{padding-block:14px 16px;text-wrap:pretty}
 .intro{padding-block:44px 34px;display:flex;flex-wrap:wrap;gap:22px 56px;align-items:flex-end}
 .intro h1{flex:2 1 600px;font-size:clamp(42px,6.4vw,82px);line-height:.98;letter-spacing:-.02em}
 .intro p{flex:1 1 300px;font-size:21px;max-width:27em}

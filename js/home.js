@@ -22,7 +22,7 @@
   const prog = k => { const p = (store.get('tp-snv-fait') || {})[k]; return p && p[0] ? p : null; };
   const adv = k => { const p = prog(k); return p ? `<p class="adv">${p[0] === p[1] ? _('TP terminé ✓', 'TP finished ✓') : _(`${p[0]} étapes faites sur ${p[1]}`, `${p[0]} of ${p[1]} steps done`)}</p>` : ''; };
   function render() {
-    document.title = _('TP SNV L1, Faculté de Physique, USTHB', 'TP SNV L1, Faculty of Physics, USTHB');
+    document.title = _('TP SNV L1, simulations des TP de l’USTHB', 'TP SNV L1, simulations of the USTHB labs');
     const li = a => a.map(x => `<li>${x}</li>`).join('');
     const tp = [
       [_('TP 1 : Réflexion', 'TP 1: Reflection'), _('Vous vérifiez la première loi de Snell-Descartes avec un miroir plan et quatre épingles. Ensuite, vous tournez le miroir.', 'You verify Snell-Descartes’ 1st law with a plane mirror and four pins. Then you turn the mirror.'), _('Vous tracez i’ en fonction de i, vous construisez l’image du point A et vous calculez la déviation.', 'You plot i’ against i, construct the image of the point A and calculate the deviation.')],

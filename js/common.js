@@ -53,10 +53,10 @@ function chrome() {
   let h = $('.site'), f = $('.foot');
   if (!h) { h = document.createElement('header'); h.className = 'site'; document.body.prepend(h); }
   if (!f) { f = document.createElement('footer'); f.className = 'foot'; document.body.append(f); }
-  h.innerHTML = `<div class="wrap"><a class="brand" href="${link(0)}"><img src="img/logo-usthb.png" width="306" height="164" alt="USTHB"><span>TP SNV L1<small>${_('Faculté de Physique', 'Faculty of Physics')}</small></span></a>
+  h.innerHTML = `<div class="wrap"><a class="brand" href="${link(0)}"><b>${_('Accueil', 'Home')}</b><span>TP SNV L1<small>${_('Simulations des TP de l’USTHB', 'Simulations of the USTHB labs')}</small></span></a>
    <nav aria-label="${_('Travaux pratiques', 'Lab work')}">${NAMES().map((n, i) => `<a href="${link(i + 1)}"${PAGE === i + 1 ? ' aria-current="page"' : ''}>TP&nbsp;${i + 1}<span class="nm">&nbsp;${n}</span></a>`).join('')}</nav>
    <div class="lang" role="group" aria-label="${_('Langue', 'Language')}">${['fr', 'en'].map(l => `<button data-lang="${l}" aria-pressed="${l === lang}" aria-label="${l === 'fr' ? 'Français' : 'English'}">${l.toUpperCase()}</button>`).join('')}</div></div>`;
-  f.innerHTML = `<div class="wrap"><p>${_('Support d’entraînement préparé par un enseignant de TP pour les étudiants de première année SNV.', 'Practice material prepared by a lab teacher for first-year SNV students.')}</p><p>${_('Ce n’est pas un site officiel de l’université.', 'This is not an official website of the university.')}</p><p class="by">${_('Site créé par Kiouche Amina, enseignante-chercheur à l’USTHB, le 28 décembre 2026.', 'Website created by Kiouche Amina, lecturer and researcher at USTHB, on 28 December 2026.')}</p></div>`;
+  f.innerHTML = `<div class="wrap"><p>${_('Ce sont des simulations des TP de l’USTHB.', 'These are simulations of the USTHB labs.')}</p><p>${_('Ce n’est pas un site officiel de l’université.', 'This is not an official website of the university.')}</p><p class="by">${_('Site créé par Kiouche Amina, enseignante-chercheur à l’USTHB, le 28 décembre 2026.', 'Website created by Kiouche Amina, lecturer and researcher at USTHB, on 28 December 2026.')}</p></div>`;
 }
 const onLang = [];
 document.addEventListener('click', e => {

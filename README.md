@@ -8,7 +8,7 @@ Chaque page contient trois parties, dans cet ordre :
 2. l’**énoncé**, avec ses figures, ses tableaux et ses questions : les mesures de la simulation le remplissent, l’étudiant écrit ses réponses dessous et peut l’imprimer ;
 3. le **cours** : les lois, la démonstration de chaque formule, des figures à faire bouger, des exemples et des exercices dont les nombres changent.
 
-Site d’entraînement préparé par un enseignant de TP. Ce n’est pas un site officiel de l’université. Ces simulations ne remplacent pas les TP au laboratoire.
+Ce sont des simulations des TP de l’USTHB. Ce n’est pas un site officiel de l’université. Ces simulations ne remplacent pas les TP au laboratoire.
 
 ## Organisation
 
@@ -22,8 +22,7 @@ Site d’entraînement préparé par un enseignant de TP. Ce n’est pas un site
 - `js/tp1.js` à `js/tp4.js` : la physique, les étapes et le texte de l’énoncé de chaque TP
 - `js/cours.js` : les blocs du cours (paragraphes, équations numérotées, figures, exercices)
 - `js/cours1.js` à `js/cours4.js` : le cours de chaque TP
-- `img/logo-usthb.png` : logo affiché dans l’en-tête
-- `img/filigrane-fr.svg`, `img/filigrane-en.svg` : filigrane « USTHB, Faculté de Physique » derrière les pages et à l’impression ; il se règle au début de `css/style.css` (`--fili`, `--fac`)
+- `img/filigrane.svg` : filigrane « A. Kiouche » derrière les pages et à l’impression ; il se règle au début de `css/style.css` (`--fili`, `--fac`)
 
 Aucune installation : ce sont des fichiers statiques. Sans WebGL, les pages affichent une vue simple de dessus.
 
